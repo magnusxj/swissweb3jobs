@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 
-const NOTIFY_EMAIL = "magnus.scherrer@gmail.com";
+const NOTIFY_EMAIL = "contact@swissweb3jobs.ch";
 const FROM_EMAIL =
   process.env.MAIL_FROM?.trim() || "Swiss Web3 Jobs <onboarding@resend.dev>";
 
