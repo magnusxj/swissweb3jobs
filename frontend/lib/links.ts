@@ -58,7 +58,7 @@ export function resolveApplyUrl(job: Pick<Job, "apply_url" | "source_url" | "com
   }
 }
 
-export const TAKEDOWN_EMAIL = "magnus.scherrer@gmail.com";
+export const TAKEDOWN_EMAIL = "contact@swissweb3jobs.ch";
 
 /**
  * Hängt den Attributions-Parameter an eine Bewerbungs-URL.

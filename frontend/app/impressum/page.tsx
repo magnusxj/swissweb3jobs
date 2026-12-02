@@ -1,7 +1,7 @@
-﻿import type { Metadata } from "next";
+import type { Metadata } from "next";
 import { LegalPage, LegalSection } from "@/components/LegalPage";
 
-const MAIL = "magnus.scherrer@gmail.com";
+const MAIL = "contact@swissweb3jobs.ch";
 
 const LINK =
   "text-blue-700 underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-900";
