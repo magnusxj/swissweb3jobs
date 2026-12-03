@@ -34,7 +34,8 @@ CREATE TABLE IF NOT EXISTS jobs (
     posted_at TEXT,
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     dedupe_key TEXT,
-    is_featured INTEGER NOT NULL DEFAULT 0
+    is_featured INTEGER NOT NULL DEFAULT 0,
+    failed_checks INTEGER NOT NULL DEFAULT 0
 )
 """
 
@@ -47,6 +48,7 @@ MIGRATIONS = {
     "status": "TEXT DEFAULT 'active'",
     "dedupe_key": "TEXT",
     "is_featured": "INTEGER NOT NULL DEFAULT 0",
+    "failed_checks": "INTEGER NOT NULL DEFAULT 0",
 }
 
 INSERT_SQL = """
