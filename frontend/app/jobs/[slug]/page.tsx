@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { notFound, permanentRedirect } from "next/navigation";
 import type { Metadata } from "next";
+import { ApplyLink } from "@/components/ApplyLink";
 import { CompanyLogo } from "@/components/CompanyLogo";
 import { JobDescription } from "@/components/JobDescription";
 import { JobPostingJsonLd } from "@/components/JobPostingJsonLd";
@@ -110,14 +111,16 @@ export default async function JobPage({ params }: PageProps<"/jobs/[slug]">) {
             All Jobs
           </Link>
           {!archived && (
-            <a
+            <ApplyLink
               href={applyHref}
               target={applyTarget}
-              rel="noopener noreferrer nofollow"
+              company={job.company}
+              jobTitle={job.title}
+              slug={canonicalSlug}
               className="hidden min-h-11 items-center rounded-lg bg-slate-900 px-4 text-sm font-semibold text-white transition-colors hover:bg-slate-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-900 sm:inline-flex"
             >
               Apply
-            </a>
+            </ApplyLink>
           )}
         </div>
       </header>
@@ -195,15 +198,17 @@ export default async function JobPage({ params }: PageProps<"/jobs/[slug]">) {
                     Applications closed
                   </span>
                 ) : (
-                  <a
+                  <ApplyLink
                     href={applyHref}
                     target={applyTarget}
-                    rel="noopener noreferrer nofollow"
+                    company={job.company}
+                    jobTitle={job.title}
+                    slug={canonicalSlug}
                     className="inline-flex min-h-12 w-full items-center justify-center gap-1.5 rounded-lg bg-slate-900 px-4 text-sm font-semibold text-white transition-colors hover:bg-slate-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-900"
                   >
                     Apply Now
                     <span aria-hidden="true">↗</span>
-                  </a>
+                  </ApplyLink>
                 )}
                 <p className="mt-2 text-center text-xs text-slate-500">
                   {archived
@@ -267,14 +272,16 @@ export default async function JobPage({ params }: PageProps<"/jobs/[slug]">) {
 
       {!archived && (
         <div className="fixed inset-x-0 bottom-0 z-40 border-t border-slate-200 bg-white/95 px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] backdrop-blur sm:hidden">
-          <a
+          <ApplyLink
             href={applyHref}
             target={applyTarget}
-            rel="noopener noreferrer nofollow"
+            company={job.company}
+            jobTitle={job.title}
+            slug={canonicalSlug}
             className="flex min-h-12 w-full items-center justify-center rounded-md bg-slate-900 px-4 text-base font-semibold text-white transition-colors hover:bg-slate-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-900"
           >
             Apply Now
-          </a>
+          </ApplyLink>
         </div>
       )}
 

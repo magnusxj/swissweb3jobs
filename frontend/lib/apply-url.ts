@@ -24,7 +24,7 @@ export function formatApplyUrl(rawInput: string, jobTitle: string): string {
 
   try {
     const url = new URL(withProtocol);
-    url.searchParams.set("utm_source", "swissweb3jobs");
+    url.searchParams.set("utm_source", "swissweb3jobs.ch");
     url.searchParams.set("utm_medium", "job_board");
     return url.toString();
   } catch {
