@@ -13,6 +13,9 @@ const nextConfig: NextConfig = {
     "/": ["./data/jobs.db", "./frontend/data/jobs.db"],
     "/jobs/[slug]": ["./data/jobs.db", "./frontend/data/jobs.db"],
   },
+  experimental: {
+    agentUpgrade: "security",
+  },
   turbopack: {
     rules: {
       "*.css": {
