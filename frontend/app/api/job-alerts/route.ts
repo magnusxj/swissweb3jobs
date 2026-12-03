@@ -15,19 +15,45 @@ const isRateLimited = createRateLimiter(10 * 60 * 1000, 5);
 
 type JobAlertData = {
   email: string;
-  category: string;
-  location: string;
+  categories: string[];
+  locations: string[];
   createdAt: string;
 };
 
 type Payload = {
   email?: unknown;
+  categories?: unknown;
+  locations?: unknown;
   category?: unknown;
   location?: unknown;
 };
 
+function normalizeList(arrayValue: unknown, singleValue: unknown): string[] {
+  const raw = Array.isArray(arrayValue)
+    ? arrayValue
+    : typeof singleValue === "string" && singleValue.trim()
+      ? [singleValue]
+      : [];
+
+  const seen = new Set<string>();
+  for (const item of raw) {
+    const cleaned = text(item, 80);
+    if (cleaned) seen.add(cleaned);
+    if (seen.size >= 10) break;
+  }
+  return Array.from(seen);
+}
+
+function formatCategories(categories: string[]): string {
+  return categories.length > 0 ? categories.join(", ") : "All categories";
+}
+
+function formatLocations(locations: string[]): string {
+  return locations.length > 0 ? locations.join(", ") : "All locations";
+}
+
 function alertSubject(data: JobAlertData): string {
-  return `[Job Alert] ${data.email} - ${data.category} (${data.location})`;
+  return `[Job Alert] ${data.email} - ${formatCategories(data.categories)} (${formatLocations(data.locations)})`;
 }
 
 function alertText(data: JobAlertData): string {
@@ -35,8 +61,8 @@ function alertText(data: JobAlertData): string {
     "New Job Alert signup on Swiss Web3 Jobs",
     "",
     `Email: ${data.email}`,
-    `Category: ${data.category}`,
-    `Location: ${data.location}`,
+    `Categories: ${formatCategories(data.categories)}`,
+    `Locations: ${formatLocations(data.locations)}`,
     `Created at: ${data.createdAt}`,
     "",
     "JSON:",
@@ -53,8 +79,8 @@ function alertHtml(data: JobAlertData): string {
   <h2 style="margin:0 0 12px">New Job Alert Signup</h2>
   <table style="border-collapse:collapse;font-size:14px">
     ${row("Email", data.email)}
-    ${row("Category", data.category)}
-    ${row("Location", data.location)}
+    ${row("Categories", formatCategories(data.categories))}
+    ${row("Locations", formatLocations(data.locations))}
     ${row("Created at", data.createdAt)}
   </table>
 </body></html>`;
@@ -70,8 +96,8 @@ function confirmationText(data: JobAlertData): string {
     "",
     "Your job alert on Swiss Web3 Jobs is now active. Here are your selected filters:",
     "",
-    `- Category: ${data.category}`,
-    `- Location: ${data.location}`,
+    `- Categories: ${formatCategories(data.categories)}`,
+    `- Locations: ${formatLocations(data.locations)}`,
     "",
     "Browse current roles anytime at: https://swissweb3jobs.ch",
     "",
@@ -88,8 +114,8 @@ function confirmationHtml(data: JobAlertData): string {
   <p>Hello,</p>
   <p>Your job alert on <strong>Swiss Web3 Jobs</strong> is now active. Here are your selected filters:</p>
   <ul style="font-size:14px;padding-left:20px">
-    <li><strong>Category:</strong> ${escapeHtml(data.category)}</li>
-    <li><strong>Location:</strong> ${escapeHtml(data.location)}</li>
+    <li><strong>Categories:</strong> ${escapeHtml(formatCategories(data.categories))}</li>
+    <li><strong>Locations:</strong> ${escapeHtml(formatLocations(data.locations))}</li>
   </ul>
   <p>Browse current roles anytime at <a href="https://swissweb3jobs.ch" style="color:#ea580c">https://swissweb3jobs.ch</a>.</p>
   <p style="font-size:13px;color:#475569">To unsubscribe or update your alert, simply reply to this email.</p>
@@ -159,8 +185,8 @@ export async function POST(request: Request) {
   }
 
   const email = text(payload.email, 160).toLowerCase();
-  const category = text(payload.category, 80) || "All categories";
-  const location = text(payload.location, 80) || "All locations";
+  const categories = normalizeList(payload.categories, payload.category);
+  const locations = normalizeList(payload.locations, payload.location);
 
   if (!email || !isEmail(email)) {
     return NextResponse.json(
@@ -171,8 +197,8 @@ export async function POST(request: Request) {
 
   await emailJobAlert({
     email,
-    category,
-    location,
+    categories,
+    locations,
     createdAt: new Date().toISOString(),
   });
 

@@ -119,10 +119,32 @@ export function Navbar() {
   );
 }
 
+const ALERT_CATEGORIES = [
+  "Dev & Smart Contracts",
+  "Legal & Compliance",
+  "Banking & Finance",
+  "Marketing & BD",
+] as const;
+
+const ALERT_LOCATIONS = [
+  "Zug",
+  "Zurich",
+  "Geneva",
+  "Lausanne",
+  "Remote (Switzerland)",
+  "Hybrid",
+] as const;
+
+function togglePill(list: string[], value: string): string[] {
+  return list.includes(value)
+    ? list.filter((item) => item !== value)
+    : [...list, value];
+}
+
 function JobAlertModal({ onClose }: { onClose: () => void }) {
   const [email, setEmail] = useState("");
-  const [category, setCategory] = useState("All categories");
-  const [location, setLocation] = useState("All locations");
+  const [categories, setCategories] = useState<string[]>([]);
+  const [locations, setLocations] = useState<string[]>([]);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState(false);
@@ -136,7 +158,7 @@ function JobAlertModal({ onClose }: { onClose: () => void }) {
       const response = await fetch("/api/job-alerts", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email, category, location }),
+        body: JSON.stringify({ email, categories, locations }),
       });
 
       if (!response.ok) {
@@ -159,7 +181,7 @@ function JobAlertModal({ onClose }: { onClose: () => void }) {
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
       <div className="absolute inset-0 bg-black/60 transition-opacity" onClick={onClose}></div>
-      <div className="relative w-full max-w-sm rounded-2xl bg-white p-6 shadow-2xl">
+      <div className="relative w-full max-w-md rounded-2xl bg-white p-6 shadow-2xl">
         {success ? (
           <div className="py-8 text-center">
             <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-emerald-100">
@@ -196,36 +218,60 @@ function JobAlertModal({ onClose }: { onClose: () => void }) {
                 />
               </div>
               <div>
-                <label className="sr-only" htmlFor="alert-category">Category</label>
-                <select
-                  id="alert-category"
-                  value={category}
-                  onChange={(e) => setCategory(e.target.value)}
-                  className="w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-900 outline-none focus:border-slate-400"
-                >
-                  <option>All categories</option>
-                  <option>Dev & Smart Contracts</option>
-                  <option>Legal & Compliance</option>
-                  <option>Banking & Finance</option>
-                  <option>Marketing & BD</option>
-                </select>
+                <div className="mb-2 flex items-center justify-between">
+                  <span className="text-xs font-semibold uppercase tracking-wider text-slate-500">Categories</span>
+                  <span className="text-xs text-slate-400">
+                    {categories.length === 0 ? "All categories" : `${categories.length} selected`}
+                  </span>
+                </div>
+                <div className="flex flex-wrap gap-2">
+                  {ALERT_CATEGORIES.map((item) => {
+                    const active = categories.includes(item);
+                    return (
+                      <button
+                        key={item}
+                        type="button"
+                        aria-pressed={active}
+                        onClick={() => setCategories((prev) => togglePill(prev, item))}
+                        className={`rounded-full border px-3 py-1.5 text-xs font-medium transition-colors ${
+                          active
+                            ? "border-[#ea580c] bg-[#ea580c] text-white"
+                            : "border-slate-200 bg-slate-50 text-slate-700 hover:border-slate-300 hover:bg-slate-100"
+                        }`}
+                      >
+                        {item}
+                      </button>
+                    );
+                  })}
+                </div>
               </div>
               <div>
-                <label className="sr-only" htmlFor="alert-location">Location</label>
-                <select
-                  id="alert-location"
-                  value={location}
-                  onChange={(e) => setLocation(e.target.value)}
-                  className="w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-900 outline-none focus:border-slate-400"
-                >
-                  <option>All locations</option>
-                  <option>Zug</option>
-                  <option>Zurich</option>
-                  <option>Geneva</option>
-                  <option>Lausanne</option>
-                  <option>Remote (Switzerland)</option>
-                  <option>Hybrid</option>
-                </select>
+                <div className="mb-2 flex items-center justify-between">
+                  <span className="text-xs font-semibold uppercase tracking-wider text-slate-500">Locations</span>
+                  <span className="text-xs text-slate-400">
+                    {locations.length === 0 ? "All locations" : `${locations.length} selected`}
+                  </span>
+                </div>
+                <div className="flex flex-wrap gap-2">
+                  {ALERT_LOCATIONS.map((item) => {
+                    const active = locations.includes(item);
+                    return (
+                      <button
+                        key={item}
+                        type="button"
+                        aria-pressed={active}
+                        onClick={() => setLocations((prev) => togglePill(prev, item))}
+                        className={`rounded-full border px-3 py-1.5 text-xs font-medium transition-colors ${
+                          active
+                            ? "border-[#ea580c] bg-[#ea580c] text-white"
+                            : "border-slate-200 bg-slate-50 text-slate-700 hover:border-slate-300 hover:bg-slate-100"
+                        }`}
+                      >
+                        {item}
+                      </button>
+                    );
+                  })}
+                </div>
               </div>
               {error && (
                 <p className="rounded-lg bg-red-50 px-3 py-2 text-xs font-medium text-red-700">
