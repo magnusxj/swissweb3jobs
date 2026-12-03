@@ -157,6 +157,7 @@ def send_live_email(data: dict[str, str]) -> None:
         headers={
             "Authorization": f"Bearer {api_key}",
             "Content-Type": "application/json",
+            "User-Agent": "SwissWeb3Jobs-Publisher/1.0",
         },
         method="POST",
     )
