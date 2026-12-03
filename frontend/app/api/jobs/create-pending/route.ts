@@ -16,6 +16,34 @@ type PendingJobData = {
   billingEmail: string;
 };
 
+const RATE_LIMIT_WINDOW_MS = 10 * 60 * 1000;
+const RATE_LIMIT_MAX = 3;
+const ipSubmissions = new Map<string, number[]>();
+
+function getClientIp(request: Request): string {
+  const forwarded = request.headers.get("x-forwarded-for");
+  if (forwarded) {
+    const first = forwarded.split(",")[0]?.trim();
+    if (first) return first;
+  }
+  return request.headers.get("x-real-ip")?.trim() || "unknown";
+}
+
+function isRateLimited(ip: string): boolean {
+  const now = Date.now();
+  const cutoff = now - RATE_LIMIT_WINDOW_MS;
+  const recent = (ipSubmissions.get(ip) ?? []).filter((ts) => ts > cutoff);
+
+  if (recent.length >= RATE_LIMIT_MAX) {
+    ipSubmissions.set(ip, recent);
+    return true;
+  }
+
+  recent.push(now);
+  ipSubmissions.set(ip, recent);
+  return false;
+}
+
 type Payload = {
   title?: unknown;
   company?: unknown;
@@ -25,6 +53,8 @@ type Payload = {
   apply?: unknown;
   description?: unknown;
   billing_email?: unknown;
+  company_fax?: unknown;
+  loaded_at?: unknown;
 };
 
 function text(value: unknown, max: number): string {
@@ -222,11 +252,29 @@ async function emailPendingJob(data: PendingJobData): Promise<void> {
 }
 
 export async function POST(request: Request) {
+  if (isRateLimited(getClientIp(request))) {
+    return NextResponse.json(
+      { error: "Too many submissions. Please try again later." },
+      { status: 429 },
+    );
+  }
+
   let payload: Payload;
   try {
     payload = (await request.json()) as Payload;
   } catch {
     return NextResponse.json({ error: "Invalid request body." }, { status: 400 });
+  }
+
+  const honeypot = text(payload.company_fax, 200);
+  const loadedAt = Number(payload.loaded_at);
+  const tooFast = !Number.isFinite(loadedAt) || Date.now() - loadedAt < 3000;
+
+  if (honeypot.length > 0 || tooFast) {
+    return NextResponse.json(
+      { success: true, listingId: createListingId() },
+      { status: 201 },
+    );
   }
 
   const title = text(payload.title, 160);

@@ -77,6 +77,8 @@ function FieldError({ message }: { message?: string }) {
 export function PostJobForm() {
   const router = useRouter();
   const [form, setForm] = useState<FormState>(INITIAL);
+  const [companyFax, setCompanyFax] = useState("");
+  const [loadedAt] = useState(() => Date.now());
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [error, setError] = useState("");
   const [submitting, setSubmitting] = useState(false);
@@ -152,6 +154,8 @@ export function PostJobForm() {
       apply: form.apply.trim(),
       description: form.description.trim(),
       billing_email: billingEmail,
+      company_fax: companyFax,
+      loaded_at: loadedAt,
     };
 
     try {
@@ -218,9 +222,25 @@ export function PostJobForm() {
   return (
     <form
       onSubmit={handleSubmit}
-      className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6"
+      className="relative rounded-xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6"
       noValidate
     >
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute -left-[9999px] h-0 w-0 overflow-hidden opacity-0"
+      >
+        <label htmlFor="company_fax">Company Fax</label>
+        <input
+          id="company_fax"
+          name="company_fax"
+          type="text"
+          value={companyFax}
+          onChange={(event) => setCompanyFax(event.target.value)}
+          tabIndex={-1}
+          autoComplete="off"
+        />
+      </div>
+
       <div className="grid gap-5 sm:grid-cols-2">
         <div className="sm:col-span-2">
           <label htmlFor="title" className={LABEL}>

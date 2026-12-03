@@ -14,6 +14,7 @@ import sqlite3
 import subprocess
 import sys
 import urllib.error
+import urllib.parse
 import urllib.request
 
 ROOT_DIR = Path(__file__).resolve().parent
@@ -23,6 +24,31 @@ DB_PATHS = [
 ]
 TRACKED_DB_REL = "frontend/data/jobs.db"
 DEFAULT_FROM_EMAIL = "Swiss Web3 Jobs <onboarding@resend.dev>"
+KNOWN_ATS_DOMAINS = (
+    "greenhouse.io",
+    "lever.co",
+    "workday.com",
+    "myworkdayjobs.com",
+    "ashbyhq.com",
+    "personio.de",
+    "personio.com",
+    "smartrecruiters.com",
+    "breezy.hr",
+)
+URL_SHORTENER_DOMAINS = (
+    "bit.ly",
+    "tinyurl.com",
+    "t.co",
+    "goo.gl",
+    "ow.ly",
+    "is.gd",
+    "buff.ly",
+    "rb.gy",
+    "shorturl.at",
+    "cutt.ly",
+    "rebrand.ly",
+    "tiny.cc",
+)
 CO_AUTHOR_TRAILER = (
     "Co-authored-by: OpenBot <335604065+openbotgit[bot]@users.noreply.github.com>"
 )
@@ -86,6 +112,52 @@ def normalize_website(website: str) -> str:
     if not url.startswith(("http://", "https://")):
         url = f"https://{url}"
     return url
+
+
+def extract_domain(value: str) -> str:
+    raw = value.strip()
+    if "@" in raw and "://" not in raw:
+        return raw.split("@", 1)[1].strip().lower().removeprefix("www.")
+    parsed = urllib.parse.urlparse(normalize_website(raw))
+    return (parsed.hostname or "").lower().removeprefix("www.")
+
+
+def matches_domain(host: str, target: str) -> bool:
+    return host == target or host.endswith(f".{target}")
+
+
+def check_phishing_risk(data: dict[str, str]) -> bool:
+    """Return True if safe to proceed (or user confirmed)."""
+    website_domain = extract_domain(data["website"])
+    apply_domain = extract_domain(data["apply"])
+
+    is_shortener = any(matches_domain(apply_domain, s) for s in URL_SHORTENER_DOMAINS)
+    same_org = bool(
+        website_domain
+        and apply_domain
+        and (
+            matches_domain(apply_domain, website_domain)
+            or matches_domain(website_domain, apply_domain)
+        )
+    )
+    known_ats = any(matches_domain(apply_domain, ats) for ats in KNOWN_ATS_DOMAINS)
+
+    if not is_shortener and (same_org or known_ats):
+        return True
+
+    reason = (
+        "URL-Shortener erkannt"
+        if is_shortener
+        else "Apply-Domain stimmt nicht mit Website-Domain oder bekannten ATS-Domains überein"
+    )
+    print(
+        f"\033[91m[PHISHING-WARNUNG]\033[0m \033[93m{reason}!\033[0m\n"
+        f"  Website-Domain : {website_domain or '(unbekannt)'}\n"
+        f"  Apply-Domain   : {apply_domain or '(unbekannt)'} ({data['apply']})",
+        file=sys.stderr,
+    )
+    answer = input("Trotzdem veröffentlichen? [y/N]: ").strip().lower()
+    return answer in ("y", "yes")
 
 
 def insert_job(db_path: Path, data: dict[str, str], is_featured: int = 1) -> int:
@@ -241,6 +313,10 @@ def main() -> int:
         data = parse_payload(args.json_payload, args.file)
     except Exception as exc:
         print(f"Error parsing input: {exc}", file=sys.stderr)
+        return 1
+
+    if not check_phishing_risk(data):
+        print("Abgebrochen.", file=sys.stderr)
         return 1
 
     is_featured = 0 if args.no_featured else 1
