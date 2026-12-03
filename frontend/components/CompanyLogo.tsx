@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { companyLogoUrl } from "@/lib/company";
 
 /**
  * Quadratisches Firmen-Logo mit robustem Fallback:
@@ -31,9 +32,7 @@ export function CompanyLogo({
       {domain && !failed ? (
         // eslint-disable-next-line @next/next/no-img-element
         <img
-          src={`https://www.google.com/s2/favicons?domain=${encodeURIComponent(
-            domain,
-          )}&sz=128`}
+          src={companyLogoUrl(domain)}
           alt=""
           width={128}
           height={128}

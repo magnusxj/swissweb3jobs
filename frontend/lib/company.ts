@@ -149,3 +149,8 @@ export function companyDomain(
 export function companyCareersUrl(company: string): string | null {
   return COMPANY_PROFILES[profileKey(company)]?.careersUrl ?? null;
 }
+
+/** Favicon-Logo-URL fuer eine bekannte Firmen-Domain. */
+export function companyLogoUrl(domain: string): string {
+  return `https://www.google.com/s2/favicons?domain=${encodeURIComponent(domain)}&sz=128`;
+}

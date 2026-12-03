@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { IS_FREE_BETA } from "@/lib/config";
 
@@ -78,7 +78,10 @@ export function PostJobForm() {
   const router = useRouter();
   const [form, setForm] = useState<FormState>(INITIAL);
   const [companyFax, setCompanyFax] = useState("");
-  const [loadedAt] = useState(() => Date.now());
+  const loadedAt = useRef(0);
+  useEffect(() => {
+    loadedAt.current = Date.now();
+  }, []);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [error, setError] = useState("");
   const [submitting, setSubmitting] = useState(false);
@@ -155,7 +158,7 @@ export function PostJobForm() {
       description: form.description.trim(),
       billing_email: billingEmail,
       company_fax: companyFax,
-      loaded_at: loadedAt,
+      loaded_at: loadedAt.current,
     };
 
     try {

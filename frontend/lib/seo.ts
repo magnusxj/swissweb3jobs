@@ -1,4 +1,5 @@
 import type { Job } from "@/lib/jobs";
+import { companyCareersUrl, companyDomain, companyLogoUrl } from "@/lib/company";
 
 /**
  * Zentrale SEO-Konstanten.
@@ -390,6 +391,21 @@ export function buildJobPosting(job: Job): JobPostingJsonLd {
   };
   if (geo.region) address.addressRegion = geo.region;
 
+  const domain = companyDomain(job.company, job.apply_url, {
+    sourceUrl: job.source_url,
+    sourceSite: job.source_site,
+  });
+  const sameAs = domain
+    ? `https://${domain}`
+    : companyCareersUrl(job.company);
+
+  const hiringOrganization: Record<string, unknown> = {
+    "@type": "Organization",
+    name: job.company,
+  };
+  if (sameAs) hiringOrganization.sameAs = sameAs;
+  if (domain) hiringOrganization.logo = companyLogoUrl(domain);
+
   const data: JobPostingJsonLd = {
     "@context": "https://schema.org",
     "@type": "JobPosting",
@@ -404,10 +420,7 @@ export function buildJobPosting(job: Job): JobPostingJsonLd {
     validThrough: jobValidThrough(job),
     employmentType: employmentType(job),
     directApply: false,
-    hiringOrganization: {
-      "@type": "Organization",
-      name: job.company,
-    },
+    hiringOrganization,
     jobLocation: {
       "@type": "Place",
       address,
