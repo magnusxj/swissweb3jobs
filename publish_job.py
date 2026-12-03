@@ -31,6 +31,7 @@ REQUIRED_FIELDS = (
     "listingId",
     "title",
     "company",
+    "website",
     "location",
     "employmentType",
     "apply",
@@ -80,11 +81,19 @@ def parse_payload(raw_json: str | None, file_path: str | None) -> dict[str, str]
     return {k: str(v).strip() for k, v in data.items()}
 
 
-def insert_job(db_path: Path, data: dict[str, str]) -> int:
+def normalize_website(website: str) -> str:
+    url = website.strip()
+    if not url.startswith(("http://", "https://")):
+        url = f"https://{url}"
+    return url
+
+
+def insert_job(db_path: Path, data: dict[str, str], is_featured: int = 1) -> int:
     if not db_path.is_file():
         raise FileNotFoundError(f"Database not found: {db_path}")
 
-    source_url = f"https://swissweb3jobs.ch/direct/{data['listingId']}"
+    website = normalize_website(data["website"])
+    source_url = f"{website}#{data['listingId']}"
     posted_at = date.today().isoformat()
     dedupe_key = (
         f"{data['title'].lower()}|{data['company'].lower()}|{data['location'].lower()}"
@@ -104,8 +113,9 @@ def insert_job(db_path: Path, data: dict[str, str]) -> int:
                 source_site,
                 status,
                 posted_at,
-                dedupe_key
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, 'direct', 'active', ?, ?)
+                dedupe_key,
+                is_featured
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, 'direct', 'active', ?, ?, ?)
             """,
             (
                 data["title"],
@@ -117,6 +127,7 @@ def insert_job(db_path: Path, data: dict[str, str]) -> int:
                 data["apply"],
                 posted_at,
                 dedupe_key,
+                is_featured,
             ),
         )
         conn.commit()
@@ -217,6 +228,11 @@ def main() -> int:
         action="store_true",
         help="Skip git commit and push to main.",
     )
+    parser.add_argument(
+        "--no-featured",
+        action="store_true",
+        help="Insert job with is_featured=0 instead of 1.",
+    )
     args = parser.parse_args()
 
     load_env_fallback()
@@ -227,9 +243,11 @@ def main() -> int:
         print(f"Error parsing input: {exc}", file=sys.stderr)
         return 1
 
+    is_featured = 0 if args.no_featured else 1
+
     for db_path in DB_PATHS:
         try:
-            row_id = insert_job(db_path, data)
+            row_id = insert_job(db_path, data, is_featured=is_featured)
             print(f"[db] Inserted into {db_path.relative_to(ROOT_DIR)} (id={row_id}).")
         except sqlite3.IntegrityError as exc:
             print(

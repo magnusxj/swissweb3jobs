@@ -119,6 +119,7 @@ function domainFromUrl(url: string | null | undefined): string | null {
 
   try {
     const hostname = new URL(url).hostname.replace(/^www\./, "");
+    if (!hostname) return null;
     return isJobBoardHost(hostname) ? null : hostname;
   } catch {
     return null;
@@ -129,9 +130,19 @@ function domainFromUrl(url: string | null | undefined): string | null {
 export function companyDomain(
   company: string,
   applyUrl?: string | null,
+  options?: { sourceUrl?: string | null; sourceSite?: string | null },
 ): string | null {
   const profile = COMPANY_PROFILES[profileKey(company)];
-  return profile?.domain ?? domainFromUrl(applyUrl);
+  if (profile?.domain) return profile.domain;
+
+  const fromApply = domainFromUrl(applyUrl);
+  if (fromApply) return fromApply;
+
+  if (options?.sourceSite === "direct") {
+    return domainFromUrl(options.sourceUrl);
+  }
+
+  return null;
 }
 
 /** Offizielle Karriereseite als Fallback für kaputte Bewerbungs-Links. */

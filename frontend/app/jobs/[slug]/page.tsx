@@ -85,7 +85,10 @@ export default async function JobPage({ params }: PageProps<"/jobs/[slug]">) {
   const archived = isArchived(job);
   const applyHref = formatApplyUrl(resolveApplyUrl(job), job.title);
   const applyTarget = isExternalApplyUrl(applyHref) ? "_blank" : undefined;
-  const domain = companyDomain(job.company, job.apply_url);
+  const domain = companyDomain(job.company, job.apply_url, {
+    sourceUrl: job.source_url,
+    sourceSite: job.source_site,
+  });
   const websiteUrl = domain
     ? `https://${domain}`
     : companyCareersUrl(job.company);

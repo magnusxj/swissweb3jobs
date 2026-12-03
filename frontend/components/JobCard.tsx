@@ -51,7 +51,10 @@ export function JobCard({ job }: { job: Job }) {
   const tags = splitTags(job.tags).slice(0, 4);
   const date = jobDateLabel(job);
   const workplace = job.workplace_type ?? "On-site";
-  const domain = companyDomain(job.company, job.apply_url);
+  const domain = companyDomain(job.company, job.apply_url, {
+    sourceUrl: job.source_url,
+    sourceSite: job.source_site,
+  });
   const applyHref = formatApplyUrl(resolveApplyUrl(job), job.title);
   const applyTarget = isExternalApplyUrl(applyHref) ? "_blank" : undefined;
   const featured = job.is_featured === 1;
