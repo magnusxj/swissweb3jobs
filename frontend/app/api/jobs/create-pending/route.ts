@@ -1,8 +1,14 @@
 import { NextResponse } from "next/server";
-
-const NOTIFY_EMAIL = "contact@swissweb3jobs.ch";
-const FROM_EMAIL =
-  process.env.MAIL_FROM?.trim() || "Swiss Web3 Jobs <onboarding@resend.dev>";
+import {
+  FROM_EMAIL,
+  NOTIFY_EMAIL,
+  createRateLimiter,
+  escapeHtml,
+  getClientIp,
+  isEmail,
+  sendResendEmail,
+  text,
+} from "@/lib/email";
 
 type PendingJobData = {
   listingId: string;
@@ -16,33 +22,7 @@ type PendingJobData = {
   billingEmail: string;
 };
 
-const RATE_LIMIT_WINDOW_MS = 10 * 60 * 1000;
-const RATE_LIMIT_MAX = 3;
-const ipSubmissions = new Map<string, number[]>();
-
-function getClientIp(request: Request): string {
-  const forwarded = request.headers.get("x-forwarded-for");
-  if (forwarded) {
-    const first = forwarded.split(",")[0]?.trim();
-    if (first) return first;
-  }
-  return request.headers.get("x-real-ip")?.trim() || "unknown";
-}
-
-function isRateLimited(ip: string): boolean {
-  const now = Date.now();
-  const cutoff = now - RATE_LIMIT_WINDOW_MS;
-  const recent = (ipSubmissions.get(ip) ?? []).filter((ts) => ts > cutoff);
-
-  if (recent.length >= RATE_LIMIT_MAX) {
-    ipSubmissions.set(ip, recent);
-    return true;
-  }
-
-  recent.push(now);
-  ipSubmissions.set(ip, recent);
-  return false;
-}
+const isRateLimited = createRateLimiter(10 * 60 * 1000, 3);
 
 type Payload = {
   title?: unknown;
@@ -57,13 +37,7 @@ type Payload = {
   loaded_at?: unknown;
 };
 
-function text(value: unknown, max: number): string {
-  return String(value ?? "").trim().slice(0, max);
-}
 
-function isEmail(value: string): boolean {
-  return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value);
-}
 
 function isHttpUrl(value: string): boolean {
   try {
@@ -87,12 +61,7 @@ function emailSubject(data: PendingJobData): string {
   return `[Neues Inserat] ${data.company} - ${data.title} (${data.listingId})`;
 }
 
-function escapeHtml(value: string): string {
-  return value
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;");
-}
+
 
 function emailText(data: PendingJobData): string {
   return [
@@ -177,35 +146,7 @@ function confirmationHtml(data: PendingJobData): string {
 </body></html>`;
 }
 
-async function sendResendEmail(
-  apiKey: string,
-  payload: Record<string, unknown>,
-  logPrefix: string,
-): Promise<boolean> {
-  try {
-    const response = await fetch("https://api.resend.com/emails", {
-      method: "POST",
-      headers: {
-        Authorization: `Bearer ${apiKey}`,
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify(payload),
-    });
 
-    if (!response.ok) {
-      const detail = await response.text().catch(() => "");
-      console.error(
-        `${logPrefix} Resend failed (${response.status}): ${detail}`,
-      );
-      return false;
-    }
-
-    return true;
-  } catch (error) {
-    console.error(`${logPrefix} Resend request failed:`, error);
-    return false;
-  }
-}
 
 /**
  * Verschickt die Inseratsdaten per Resend an den Admin sowie eine

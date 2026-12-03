@@ -120,15 +120,40 @@ export function Navbar() {
 }
 
 function JobAlertModal({ onClose }: { onClose: () => void }) {
+  const [email, setEmail] = useState("");
+  const [category, setCategory] = useState("All categories");
+  const [location, setLocation] = useState("All locations");
+  const [submitting, setSubmitting] = useState(false);
+  const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState(false);
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    setSuccess(true);
-    setTimeout(() => {
-      setSuccess(false);
-      onClose();
-    }, 2000);
+    setError(null);
+    setSubmitting(true);
+
+    try {
+      const response = await fetch("/api/job-alerts", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email, category, location }),
+      });
+
+      if (!response.ok) {
+        const body = (await response.json().catch(() => null)) as { error?: string } | null;
+        setError(body?.error || "Could not save your job alert. Please try again.");
+        return;
+      }
+
+      setSuccess(true);
+      setTimeout(() => {
+        onClose();
+      }, 2200);
+    } catch {
+      setError("Network error. Please try again.");
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   return (
@@ -143,12 +168,15 @@ function JobAlertModal({ onClose }: { onClose: () => void }) {
               </svg>
             </div>
             <h3 className="mt-4 text-lg font-bold text-slate-900">Job alert activated!</h3>
+            <p className="mt-1 text-sm text-slate-500">
+              We&apos;ll notify you when matching Web3 roles go live.
+            </p>
           </div>
         ) : (
           <>
             <div className="flex items-center justify-between">
               <h2 className="text-lg font-bold text-slate-900">Never miss a Web3 role</h2>
-              <button onClick={onClose} className="text-slate-400 hover:text-slate-600">
+              <button type="button" onClick={onClose} className="text-slate-400 hover:text-slate-600" aria-label="Close">
                 <svg className="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
                   <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
                 </svg>
@@ -156,19 +184,23 @@ function JobAlertModal({ onClose }: { onClose: () => void }) {
             </div>
             <form onSubmit={handleSubmit} className="mt-5 flex flex-col gap-4">
               <div>
-                <label className="sr-only" htmlFor="email">Email address</label>
+                <label className="sr-only" htmlFor="alert-email">Email address</label>
                 <input
-                  id="email"
+                  id="alert-email"
                   type="email"
                   required
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
                   placeholder="Your email address"
                   className="w-full rounded-xl border border-slate-200 px-4 py-3 text-sm text-slate-900 outline-none focus:border-slate-400"
                 />
               </div>
               <div>
-                <label className="sr-only" htmlFor="category">Category</label>
+                <label className="sr-only" htmlFor="alert-category">Category</label>
                 <select
-                  id="category"
+                  id="alert-category"
+                  value={category}
+                  onChange={(e) => setCategory(e.target.value)}
                   className="w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-900 outline-none focus:border-slate-400"
                 >
                   <option>All categories</option>
@@ -178,11 +210,34 @@ function JobAlertModal({ onClose }: { onClose: () => void }) {
                   <option>Marketing & BD</option>
                 </select>
               </div>
+              <div>
+                <label className="sr-only" htmlFor="alert-location">Location</label>
+                <select
+                  id="alert-location"
+                  value={location}
+                  onChange={(e) => setLocation(e.target.value)}
+                  className="w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-900 outline-none focus:border-slate-400"
+                >
+                  <option>All locations</option>
+                  <option>Zug</option>
+                  <option>Zurich</option>
+                  <option>Geneva</option>
+                  <option>Lausanne</option>
+                  <option>Remote (Switzerland)</option>
+                  <option>Hybrid</option>
+                </select>
+              </div>
+              {error && (
+                <p className="rounded-lg bg-red-50 px-3 py-2 text-xs font-medium text-red-700">
+                  {error}
+                </p>
+              )}
               <button
                 type="submit"
-                className="mt-2 w-full rounded-xl bg-[#ea580c] py-3 text-sm font-semibold text-white transition-colors hover:bg-[#d94e08]"
+                disabled={submitting}
+                className="mt-2 w-full rounded-xl bg-[#ea580c] py-3 text-sm font-semibold text-white transition-colors hover:bg-[#d94e08] disabled:cursor-not-allowed disabled:opacity-60"
               >
-                Save Job Alert
+                {submitting ? "Saving..." : "Save Job Alert"}
               </button>
             </form>
           </>
