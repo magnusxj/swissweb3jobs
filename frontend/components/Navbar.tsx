@@ -3,7 +3,7 @@
 import { useState, useEffect } from "react";
 import Link from "next/link";
 import { PostJobButton } from "./PostJobButton";
-import { Bookmark, Bell, LayoutDashboard } from "lucide-react";
+import { Bookmark, Bell } from "lucide-react";
 
 export function Navbar() {
   const [isOpen, setIsOpen] = useState(false);
@@ -106,14 +106,6 @@ export function Navbar() {
                   className="rounded-lg px-3 py-2 text-sm text-slate-300 transition-colors hover:bg-white/5 hover:text-white"
                 >
                   + Post a job
-                </Link>
-                <Link
-                  href="/employer"
-                  onClick={() => setIsOpen(false)}
-                  className="flex items-center gap-3 px-3 py-3 rounded-lg text-slate-200 hover:text-white hover:bg-white/5 transition-colors font-medium text-base"
-                >
-                  <LayoutDashboard className="w-5 h-5 text-slate-300" />
-                  Employer Dashboard
                 </Link>
               </div>
             </div>
