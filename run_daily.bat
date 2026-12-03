@@ -10,7 +10,7 @@ if not exist "scraper\venv\Scripts\python.exe" (
     exit /b 1
 )
 
-"scraper\venv\Scripts\python.exe" "scraper\run_pipeline.py" %*
+"scraper\venv\Scripts\python.exe" "scraper\run_pipeline.py" --no-pause --publish %*
 set "EXITCODE=%ERRORLEVEL%"
 
 endlocal & exit /b %EXITCODE%

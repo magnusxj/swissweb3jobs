@@ -10,6 +10,7 @@ Aufruf:
 
 import argparse
 import os
+import shutil
 import subprocess
 import sys
 from datetime import datetime
@@ -87,7 +88,77 @@ def run_step(name: str, skript: Path, args: list[str]) -> bool:
 def parse_args(argv=None):
     parser = argparse.ArgumentParser(description="Tägliche Scraping-Pipeline")
     parser.add_argument("--no-pause", action="store_true", help="Am Ende nicht auf Enter warten")
+    parser.add_argument(
+        "--publish",
+        action="store_true",
+        help="data/jobs.db nach frontend/data/jobs.db kopieren, committen und auf main pushen",
+    )
     return parser.parse_args(argv)
+
+
+def publish_frontend_db() -> bool:
+    """Kopiert data/jobs.db nach frontend/data/jobs.db und pusht Aenderungen auf main."""
+    src_db = PROJEKT_DIR / "data" / "jobs.db"
+    dst_db = PROJEKT_DIR / "frontend" / "data" / "jobs.db"
+    rel_db = "frontend/data/jobs.db"
+
+    if not src_db.exists():
+        log(f"{datetime.now():%Y-%m-%d %H:%M:%S} | ERROR   | Publish: Quelle fehlt: {src_db}")
+        return False
+
+    log("")
+    log(f"{datetime.now():%Y-%m-%d %H:%M:%S} | INFO    | ===== START Publish (Snapshot + Git Push) =====")
+    try:
+        dst_db.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(src_db, dst_db)
+    except Exception as exc:
+        log(f"{datetime.now():%Y-%m-%d %H:%M:%S} | ERROR   | DB-Kopie fehlgeschlagen: {exc}")
+        return False
+
+    def run_git(git_args: list[str]) -> subprocess.CompletedProcess[str]:
+        return subprocess.run(
+            ["git", *git_args],
+            cwd=str(PROJEKT_DIR),
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            check=False,
+        )
+
+    status = run_git(["status", "--porcelain", "--", rel_db])
+    if status.returncode != 0:
+        log(f"{datetime.now():%Y-%m-%d %H:%M:%S} | ERROR   | git status fehlgeschlagen: {status.stderr.strip()}")
+        return False
+
+    if not status.stdout.strip():
+        log(f"{datetime.now():%Y-%m-%d %H:%M:%S} | INFO    | Keine Aenderungen an {rel_db} - kein Push noetig.")
+        log(f"{datetime.now():%Y-%m-%d %H:%M:%S} | INFO    | ===== ENDE Publish: OK (unveraendert) =====")
+        return True
+
+    add_res = run_git(["add", rel_db])
+    if add_res.returncode != 0:
+        log(f"{datetime.now():%Y-%m-%d %H:%M:%S} | ERROR   | git add fehlgeschlagen: {add_res.stderr.strip()}")
+        return False
+
+    commit_msg = f"chore(data): daily job scrape {datetime.now():%Y-%m-%d}"
+    commit_res = run_git(["commit", "-m", commit_msg])
+    if commit_res.returncode != 0:
+        log(f"{datetime.now():%Y-%m-%d %H:%M:%S} | ERROR   | git commit fehlgeschlagen: {commit_res.stderr.strip()}")
+        return False
+
+    pull_res = run_git(["pull", "--rebase", "--autostash", "origin", "main"])
+    if pull_res.returncode != 0:
+        log(f"{datetime.now():%Y-%m-%d %H:%M:%S} | WARN    | git pull --rebase Warnung: {pull_res.stderr.strip()}")
+
+    push_res = run_git(["push", "origin", "main"])
+    if push_res.returncode != 0:
+        log(f"{datetime.now():%Y-%m-%d %H:%M:%S} | ERROR   | git push fehlgeschlagen: {push_res.stderr.strip()}")
+        return False
+
+    log(f"{datetime.now():%Y-%m-%d %H:%M:%S} | INFO    | Gepusht auf origin/main ({commit_msg}) -> Vercel-Deploy getriggert.")
+    log(f"{datetime.now():%Y-%m-%d %H:%M:%S} | INFO    | ===== ENDE Publish: OK =====")
+    return True
 
 
 def main(argv=None) -> int:
@@ -102,6 +173,11 @@ def main(argv=None) -> int:
     ergebnisse = []
     ergebnisse.append(("Scraper", run_step("Scraper", BASE_DIR / "crawler.py", ["--no-pause"])))
     ergebnisse.append(("Link-Checker", run_step("Link-Checker", BASE_DIR / "check_links.py", [])))
+    if args.publish:
+        if ergebnisse[0][1]:
+            ergebnisse.append(("Publish", publish_frontend_db()))
+        else:
+            log(f"{datetime.now():%Y-%m-%d %H:%M:%S} | WARN    | Publish uebersprungen, weil der Scraper fehlgeschlagen ist.")
 
     fehlgeschlagen = [name for name, ok in ergebnisse if not ok]
     log("")
