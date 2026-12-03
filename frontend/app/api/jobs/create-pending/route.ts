@@ -57,6 +57,13 @@ function emailSubject(data: PendingJobData): string {
   return `[Neues Inserat] ${data.company} - ${data.title} (${data.listingId})`;
 }
 
+function escapeHtml(value: string): string {
+  return value
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;");
+}
+
 function emailText(data: PendingJobData): string {
   return [
     "Neues Job-Inserat über Swiss Web3 Jobs",
@@ -72,17 +79,17 @@ function emailText(data: PendingJobData): string {
     "",
     "Beschreibung:",
     data.description,
+    "",
+    "JSON:",
+    JSON.stringify(data),
   ].join("\n");
 }
 
 function emailHtml(data: PendingJobData): string {
   const row = (label: string, value: string) =>
-    `<tr><td style="padding:4px 12px 4px 0;font-weight:600;vertical-align:top">${label}</td><td style="padding:4px 0">${value}</td></tr>`;
-  const description = data.description
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;")
-    .replace(/\n/g, "<br />");
+    `<tr><td style="padding:4px 12px 4px 0;font-weight:600;vertical-align:top">${label}</td><td style="padding:4px 0">${escapeHtml(value)}</td></tr>`;
+  const description = escapeHtml(data.description).replace(/\n/g, "<br />");
+  const jsonBlock = escapeHtml(JSON.stringify(data));
 
   return `<!doctype html>
 <html><body style="font-family:system-ui,sans-serif;color:#0f172a">
@@ -99,11 +106,80 @@ function emailHtml(data: PendingJobData): string {
   </table>
   <h3 style="margin:20px 0 8px">Beschreibung</h3>
   <p style="font-size:14px;line-height:1.6;white-space:normal">${description}</p>
+  <h3 style="margin:20px 0 8px">JSON</h3>
+  <pre style="font-size:12px;background:#f1f5f9;padding:12px;border-radius:6px;overflow-x:auto"><code>${jsonBlock}</code></pre>
 </body></html>`;
 }
 
+function confirmationSubject(data: PendingJobData): string {
+  return `Submission received: ${data.title} (${data.listingId})`;
+}
+
+function confirmationText(data: PendingJobData): string {
+  return [
+    "Hello,",
+    "",
+    "Thank you for submitting your job listing on Swiss Web3 Jobs.",
+    "",
+    `Listing ID: ${data.listingId}`,
+    `Job Title: ${data.title}`,
+    `Company: ${data.company}`,
+    "",
+    "Your submission will be reviewed and published shortly after approval.",
+    "",
+    "Best regards,",
+    "Swiss Web3 Jobs",
+  ].join("\n");
+}
+
+function confirmationHtml(data: PendingJobData): string {
+  return `<!doctype html>
+<html><body style="font-family:system-ui,sans-serif;color:#0f172a">
+  <p>Hello,</p>
+  <p>Thank you for submitting your job listing on Swiss Web3 Jobs.</p>
+  <ul style="font-size:14px;line-height:1.6">
+    <li><strong>Listing ID:</strong> ${escapeHtml(data.listingId)}</li>
+    <li><strong>Job Title:</strong> ${escapeHtml(data.title)}</li>
+    <li><strong>Company:</strong> ${escapeHtml(data.company)}</li>
+  </ul>
+  <p>Your submission will be reviewed and published shortly after approval.</p>
+  <p>Best regards,<br />Swiss Web3 Jobs</p>
+</body></html>`;
+}
+
+async function sendResendEmail(
+  apiKey: string,
+  payload: Record<string, unknown>,
+  logPrefix: string,
+): Promise<boolean> {
+  try {
+    const response = await fetch("https://api.resend.com/emails", {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${apiKey}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify(payload),
+    });
+
+    if (!response.ok) {
+      const detail = await response.text().catch(() => "");
+      console.error(
+        `${logPrefix} Resend failed (${response.status}): ${detail}`,
+      );
+      return false;
+    }
+
+    return true;
+  } catch (error) {
+    console.error(`${logPrefix} Resend request failed:`, error);
+    return false;
+  }
+}
+
 /**
- * Verschickt die Inseratsdaten per Resend. Fehlt der API-Key oder schlägt der
+ * Verschickt die Inseratsdaten per Resend an den Admin sowie eine
+ * Eingangsbestätigung an den Einreicher. Fehlt der API-Key oder schlägt der
  * Versand fehl, landen die Daten als Backup im Server-Log – der Kunde wird
  * nie blockiert.
  */
@@ -115,34 +191,34 @@ async function emailPendingJob(data: PendingJobData): Promise<void> {
     return;
   }
 
-  try {
-    const response = await fetch("https://api.resend.com/emails", {
-      method: "POST",
-      headers: {
-        Authorization: `Bearer ${apiKey}`,
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({
-        from: FROM_EMAIL,
-        to: [NOTIFY_EMAIL],
-        reply_to: data.billingEmail,
-        subject: emailSubject(data),
-        text: emailText(data),
-        html: emailHtml(data),
-      }),
-    });
+  const adminSent = await sendResendEmail(
+    apiKey,
+    {
+      from: FROM_EMAIL,
+      to: [NOTIFY_EMAIL],
+      reply_to: data.billingEmail,
+      subject: emailSubject(data),
+      text: emailText(data),
+      html: emailHtml(data),
+    },
+    "[PENDING_JOB_EMAIL]",
+  );
 
-    if (!response.ok) {
-      const detail = await response.text().catch(() => "");
-      console.error(
-        `[PENDING_JOB_EMAIL] Resend failed (${response.status}): ${detail}`,
-      );
-      console.log("[PENDING_JOB_EMAIL_BACKUP]", JSON.stringify(data));
-    }
-  } catch (error) {
-    console.error("[PENDING_JOB_EMAIL] Resend request failed:", error);
+  if (!adminSent) {
     console.log("[PENDING_JOB_EMAIL_BACKUP]", JSON.stringify(data));
   }
+
+  await sendResendEmail(
+    apiKey,
+    {
+      from: FROM_EMAIL,
+      to: [data.billingEmail],
+      subject: confirmationSubject(data),
+      text: confirmationText(data),
+      html: confirmationHtml(data),
+    },
+    "[PENDING_JOB_CONFIRMATION_EMAIL]",
+  );
 }
 
 export async function POST(request: Request) {
