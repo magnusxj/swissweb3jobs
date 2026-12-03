@@ -10,6 +10,7 @@ import {
   text,
 } from "@/lib/email";
 
+const ALERT_CONFIRMATION_FROM = "Swiss Web3 Jobs <contact@swissweb3jobs.ch>";
 const isRateLimited = createRateLimiter(10 * 60 * 1000, 5);
 
 type JobAlertData = {
@@ -59,8 +60,47 @@ function alertHtml(data: JobAlertData): string {
 </body></html>`;
 }
 
+function confirmationSubject(): string {
+  return "Your Swiss Web3 Jobs Alert is active";
+}
+
+function confirmationText(data: JobAlertData): string {
+  return [
+    "Hello,",
+    "",
+    "Your job alert on Swiss Web3 Jobs is now active. Here are your selected filters:",
+    "",
+    `- Category: ${data.category}`,
+    `- Location: ${data.location}`,
+    "",
+    "Browse current roles anytime at: https://swissweb3jobs.ch",
+    "",
+    "To unsubscribe or update your alert, simply reply to this email.",
+    "",
+    "Best regards,",
+    "Swiss Web3 Jobs",
+  ].join("\n");
+}
+
+function confirmationHtml(data: JobAlertData): string {
+  return `<!doctype html>
+<html><body style="font-family:system-ui,sans-serif;color:#0f172a;line-height:1.6">
+  <p>Hello,</p>
+  <p>Your job alert on <strong>Swiss Web3 Jobs</strong> is now active. Here are your selected filters:</p>
+  <ul style="font-size:14px;padding-left:20px">
+    <li><strong>Category:</strong> ${escapeHtml(data.category)}</li>
+    <li><strong>Location:</strong> ${escapeHtml(data.location)}</li>
+  </ul>
+  <p>Browse current roles anytime at <a href="https://swissweb3jobs.ch" style="color:#ea580c">https://swissweb3jobs.ch</a>.</p>
+  <p style="font-size:13px;color:#475569">To unsubscribe or update your alert, simply reply to this email.</p>
+  <p>Best regards,<br />Swiss Web3 Jobs</p>
+</body></html>`;
+}
+
 /**
- * Sendet eine Job-Alert-Anmeldung per Resend an contact@swissweb3jobs.ch.
+ * Sendet bei einer Job-Alert-Anmeldung zwei E-Mails per Resend:
+ * 1. Benachrichtigung an contact@swissweb3jobs.ch
+ * 2. Bestätigungs-E-Mail an den Abonnenten
  * Ohne RESEND_API_KEY oder bei einem Versandfehler landen die Daten als
  * Backup im Server-Log, sodass der Nutzer nicht blockiert wird.
  */
@@ -72,7 +112,7 @@ async function emailJobAlert(data: JobAlertData): Promise<void> {
     return;
   }
 
-  const sent = await sendResendEmail(
+  const adminSent = await sendResendEmail(
     apiKey,
     {
       from: FROM_EMAIL,
@@ -85,9 +125,22 @@ async function emailJobAlert(data: JobAlertData): Promise<void> {
     "[JOB_ALERT_EMAIL]",
   );
 
-  if (!sent) {
+  if (!adminSent) {
     console.log("[JOB_ALERT_EMAIL_BACKUP]", JSON.stringify(data));
   }
+
+  await sendResendEmail(
+    apiKey,
+    {
+      from: ALERT_CONFIRMATION_FROM,
+      to: [data.email],
+      reply_to: NOTIFY_EMAIL,
+      subject: confirmationSubject(),
+      text: confirmationText(data),
+      html: confirmationHtml(data),
+    },
+    "[JOB_ALERT_CONFIRMATION_EMAIL]",
+  );
 }
 
 export async function POST(request: Request) {
