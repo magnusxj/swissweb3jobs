@@ -134,7 +134,16 @@ def html_to_text(html: str) -> str:
 
     So erkennt das Frontend Abschnitte wie "Responsibilities" und Listen.
     """
-    text = re.sub(r"(?is)<(script|style|noscript|svg|template).*?</\1>", " ", html or "")
+    from html import unescape
+
+    raw = html or ""
+    # Manche ATS-APIs (z. B. Greenhouse) liefern HTML-Tags entity-escaped (&lt;p&gt;).
+    if "&lt;" in raw and not re.search(
+        r"<(?:p|div|br|ul|ol|li|h[1-6]|strong|em|a)\b", raw, re.IGNORECASE
+    ):
+        raw = unescape(raw)
+
+    text = re.sub(r"(?is)<(script|style|noscript|svg|template).*?</\1>", " ", raw)
     text = re.sub(r"(?is)<!--.*?-->", " ", text)
 
     text = re.sub(r"(?i)<br\s*/?>", "\n", text)
@@ -144,8 +153,6 @@ def html_to_text(html: str) -> str:
     text = re.sub(r"(?i)</li\s*>", "\n", text)
     text = re.sub(r"(?i)</t[dh]\s*>", " | ", text)
     text = re.sub(r"<[^>]+>", " ", text)
-
-    from html import unescape
 
     text = unescape(text).replace("\r\n", "\n").replace("\r", "\n").replace("\ufffd", "'")
     # Zero-Width-Zeichen (z. B. aus Webflow) entfernen.
@@ -181,17 +188,10 @@ def clean_summary(text: str, limit: int | None = None) -> str | None:
     sauber = strip_html(text or "")
 
     cut_markers = [
-        r"(?im)^\s*why work with us",
-        r"(?im)^\s*our mission",
-        r"(?im)^\s*our vision",
         r"(?im)^\s*send your cv",
         r"(?im)^\s*send email",
         r"(?im)^\s*send us an email",
         r"(?im)^\s*building bridges for crypto",
-        r"(?im)^\s*about us",
-        r"(?im)^\s*company overview",
-        r"(?im)^\s*who we are",
-        r"(?im)^\s*what we offer"
     ]
     
     for marker in cut_markers:
@@ -1108,7 +1108,12 @@ async def scrape_workable(key: str, stats: dict) -> list[dict]:
                 stats["ausserhalb_ch"] = stats.get("ausserhalb_ch", 0) + 1
                 continue
 
-            beschreibung = strip_html(eintrag.get("description", ""))
+            teile = [eintrag.get("description") or ""]
+            for feld in ("requirements", "benefits"):
+                val = eintrag.get(feld) or ""
+                if val and val not in teile[0]:
+                    teile.append(f"<h3>{feld.title()}</h3>\n{val}")
+            beschreibung = strip_html("\n\n".join(t for t in teile if t))
             titel = clean_text(eintrag.get("title"))
             if not titel:
                 continue
@@ -1168,7 +1173,12 @@ async def scrape_personio(key: str, stats: dict) -> list[dict]:
                 stats["ausserhalb_ch"] = stats.get("ausserhalb_ch", 0) + 1
                 continue
 
-            beschreibung = strip_html(eintrag.get("description", ""))
+            teile = [eintrag.get("description") or ""]
+            for feld in ("requirements", "benefits"):
+                val = eintrag.get(feld) or ""
+                if val and val not in teile[0]:
+                    teile.append(f"<h3>{feld.title()}</h3>\n{val}")
+            beschreibung = strip_html("\n\n".join(t for t in teile if t))
             titel = clean_text(eintrag.get("name"))
             if not titel:
                 continue
@@ -1422,9 +1432,23 @@ async def scrape_lever(key: str, stats: dict) -> list[dict]:
                 stats["ausserhalb_ch"] = stats.get("ausserhalb_ch", 0) + 1
                 continue
             titel = clean_text(eintrag.get("text"))
-            beschreibung = strip_html(
-                eintrag.get("descriptionPlain") or eintrag.get("description", "")
-            )
+            beschreibung_teile = []
+            intro = eintrag.get("description") or eintrag.get("descriptionPlain") or ""
+            if intro:
+                beschreibung_teile.append(strip_html(intro))
+            for abschnitt in eintrag.get("lists") or []:
+                if not isinstance(abschnitt, dict):
+                    continue
+                heading = clean_text(abschnitt.get("text"))
+                body = strip_html(abschnitt.get("content") or "")
+                if body:
+                    beschreibung_teile.append(
+                        f"{heading}\n{body}" if heading else body
+                    )
+            extra_text = eintrag.get("additional") or eintrag.get("additionalPlain") or ""
+            if extra_text:
+                beschreibung_teile.append(strip_html(extra_text))
+            beschreibung = "\n\n".join(t for t in beschreibung_teile if t)
             job = make_job(
                 title=titel,
                 company=cfg["company"],

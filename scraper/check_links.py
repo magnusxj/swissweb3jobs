@@ -53,28 +53,57 @@ GENERIC_CAREER_PATHS = {
     "",
     "/",
     "/jobs",
+    "/en/jobs",
     "/careers",
+    "/en/careers",
     "/career",
     "/karriere",
+    "/de/karriere",
     "/open-positions",
     "/positions",
     "/vacancies",
     "/join-us",
     "/join",
     "/work-with-us",
+    "/about",
+    "/about-us",
+    "/company",
+    "/home",
+    "/oops",
+    "/not-found",
+    "/404",
+    "/error",
 }
 
-JOB_QUERY_KEYS = {"gh_jid", "jobid", "job_id", "id", "req", "position", "ashby_jid"}
+JOB_QUERY_KEYS = {"gh_jid", "jobid", "job_id", "id", "req", "position", "ashby_jid", "vacancyno"}
 
 SOFT_404_PATTERNS = [
     "that job is no longer open for applications",
+    "no longer open for applications",
     "no longer accepting applications",
+    "the job you are looking for is no longer open",
+    "is no longer open",
     "job has been filled",
     "position has been closed",
+    "posting has been closed",
+    "vacancy has been closed",
+    "vacancy is closed",
+    "this job is closed",
+    "job has expired",
+    "position has expired",
     "job not found",
+    "page not found",
+    "it seems we cannot find this page",
+    "we cannot find this page",
     "diese stelle ist nicht mehr verfügbar",
+    "nicht mehr verfügbar",
+    "nicht mehr aktiv",
     "stelle ist bereits besetzt",
+    "stelle wurde besetzt",
+    "inserat nicht gefunden",
+    "seite nicht gefunden",
     "this job is no longer available",
+    "this job may no longer be available",
     "position is no longer available",
     "the job you are looking for is no longer available",
     "this position has been filled",
@@ -94,6 +123,10 @@ JS_ATS_DOMAINS = (
     "rippling.com",
     "workable.com",
     "icims.com",
+    "onlyfy.jobs",
+    "join.com",
+    "salesforce-sites.com",
+    "force.com",
 )
 
 
@@ -173,10 +206,21 @@ def _has_job_query(url_str: str) -> bool:
     return any(k.lower() in JOB_QUERY_KEYS for k in query)
 
 
+def _has_error_query(url_str: str) -> bool:
+    query = parse_qs(urlparse(url_str).query)
+    for k, vals in query.items():
+        kl = k.lower()
+        if kl in {"error", "not_found", "notfound"} and any(
+            v.lower() in {"1", "true", "yes"} for v in vals
+        ):
+            return True
+    return False
+
+
 def is_dead_redirect(original_url: str, final_url: str) -> bool:
     """
     True, wenn die Ursprungs-URL einen konkreten Job-Pfad/-Parameter hatte,
-    der Redirect aber auf eine allgemeine Start- oder Karriereseite führt.
+    der Redirect aber auf eine allgemeine Start-/Karriere-/Fehlerseite führt.
     """
     orig_parsed = urlparse(original_url)
     final_parsed = urlparse(final_url)
@@ -187,10 +231,29 @@ def is_dead_redirect(original_url: str, final_url: str) -> bool:
     orig_was_specific = (
         orig_path not in GENERIC_CAREER_PATHS or _has_job_query(original_url)
     )
+    if not orig_was_specific:
+        return False
+
+    if _has_error_query(final_url) and not _has_error_query(original_url):
+        return True
+
     final_is_generic = (
         final_path in GENERIC_CAREER_PATHS and not _has_job_query(final_url)
     )
-    return orig_was_specific and final_is_generic and orig_path != final_path
+    if final_is_generic and orig_path != final_path:
+        return True
+
+    # Redirect von /firma/jobs/12345 zurück auf die Firmen-Übersicht /firma (ohne Job-Param)
+    final_segments = [seg for seg in final_path.split("/") if seg]
+    if (
+        final_path != orig_path
+        and orig_path.startswith(final_path + "/")
+        and len(final_segments) <= 2
+        and not _has_job_query(final_url)
+    ):
+        return True
+
+    return False
 
 
 def needs_playwright_fallback(url: str, visible_text: str) -> bool:
@@ -208,7 +271,8 @@ class PlaywrightRenderer:
         self._browser = None
         self._unavailable = False
 
-    def render_text(self, url: str) -> str | None:
+    def render_page(self, url: str) -> tuple[str, str, str] | None:
+        """Rendert eine JS-Seite und gibt `(final_url, title_and_h1, body_text)` zurück."""
         if self._unavailable:
             return None
         try:
@@ -226,11 +290,19 @@ class PlaywrightRenderer:
             context = self._browser.new_context(user_agent=HEADERS["User-Agent"])
             page = context.new_page()
             page.goto(url, wait_until="domcontentloaded", timeout=TIMEOUT * 1000)
-            page.wait_for_timeout(2000)
-            body_text = page.evaluate("() => document.body ? document.body.innerText : ''")
+            try:
+                page.wait_for_load_state("networkidle", timeout=5000)
+            except Exception:
+                pass
+            page.wait_for_timeout(1200)
+            final_url = page.url or url
+            body_text = page.evaluate("() => document.body ? document.body.innerText : ''") or ""
+            h1_text = page.evaluate(
+                "() => Array.from(document.querySelectorAll('h1')).map(e => e.innerText).join(' ')"
+            ) or ""
             title_text = page.title() or ""
             context.close()
-            return f"{title_text}\n{body_text}"
+            return final_url, f"{title_text} {h1_text}".lower(), f"{title_text}\n{body_text}"
         except Exception:
             if page is not None:
                 try:
@@ -305,9 +377,12 @@ def check_url(
                     return "dead", soft_reason
 
                 if needs_playwright_fallback(final_url, visible_text):
-                    rendered = renderer.render_text(final_url)
+                    rendered = renderer.render_page(final_url)
                     if rendered:
-                        soft_rendered = detect_soft_404(rendered, rendered[:300].lower())
+                        rendered_url, rendered_title_h1, rendered_text = rendered
+                        if is_dead_redirect(url, rendered_url):
+                            return "dead", f"JS-Redirect auf Start-/Karriereseite ({rendered_url})"
+                        soft_rendered = detect_soft_404(rendered_text, rendered_title_h1)
                         if soft_rendered:
                             return "dead", f"{soft_rendered} (JS)"
 
