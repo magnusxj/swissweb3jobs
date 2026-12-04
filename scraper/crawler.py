@@ -28,12 +28,13 @@ import random
 import re
 import ssl
 import sys
+import time
 import traceback
 import urllib.error
 import urllib.request
 from datetime import datetime
 from pathlib import Path
-from urllib.parse import urljoin, urlsplit, urlunsplit
+from urllib.parse import quote, urljoin, urlsplit, urlunsplit
 
 # Eigener Ordner in den Suchpfad, damit "import db" auch von ausserhalb klappt.
 BASE_DIR = Path(__file__).resolve().parent
@@ -253,8 +254,8 @@ HTTP_TIMEOUT = 30
 _SSL_CONTEXT = ssl.create_default_context()
 
 
-def http_get(url: str, timeout: int = HTTP_TIMEOUT, retries: int = 2) -> str:
-    """GET mit Retries, Browser-UA und ohne Cookie-/Tracking-Ballast."""
+def http_get(url: str, timeout: int = HTTP_TIMEOUT, retries: int = 3) -> str:
+    """GET mit Retries (inkl. 429-Backoff), Browser-UA und ohne Cookie-/Tracking-Ballast."""
     letzter_fehler: Exception | None = None
     for versuch in range(1, retries + 1):
         try:
@@ -270,9 +271,19 @@ def http_get(url: str, timeout: int = HTTP_TIMEOUT, retries: int = 2) -> str:
                 request, timeout=timeout, context=_SSL_CONTEXT
             ) as antwort:
                 return antwort.read().decode("utf-8", "replace")
+        except urllib.error.HTTPError as exc:
+            letzter_fehler = exc
+            if exc.code == 429 and versuch < retries:
+                time.sleep(3.0 * versuch)
+                continue
+            if exc.code in (502, 503, 504) and versuch < retries:
+                time.sleep(1.5 * versuch)
+                continue
+            break
         except (urllib.error.URLError, TimeoutError, OSError) as exc:
             letzter_fehler = exc
             if versuch < retries:
+                time.sleep(1.0 * versuch)
                 continue
     raise RuntimeError(f"HTTP-Fehler bei {url}: {letzter_fehler}")
 
@@ -998,6 +1009,12 @@ PERSONIO_SOURCES = {
         "source_site": "Lisk",
         "hq": "Zug",
     },
+    "gnosis": {
+        "slug": "gnosis",
+        "company": "Gnosis",
+        "source_site": "Gnosis",
+        "hq": "Zug",
+    },
 }
 
 GREENHOUSE_SOURCES = {
@@ -1011,6 +1028,36 @@ GREENHOUSE_SOURCES = {
         "board": "dialecticch",
         "company": "Dialectic",
         "source_site": "Dialectic",
+        "hq": "Zug",
+    },
+    "copper": {
+        "board": "copperco",
+        "company": "Copper",
+        "source_site": "Copper",
+        "hq": "Zug",
+    },
+    "fireblocks": {
+        "board": "fireblocks",
+        "company": "Fireblocks",
+        "source_site": "Fireblocks",
+        "hq": "Zürich",
+    },
+    "ripple": {
+        "board": "ripple",
+        "company": "Ripple",
+        "source_site": "Ripple",
+        "hq": "Genève",
+    },
+    "21shares": {
+        "board": "21shares",
+        "company": "21Shares",
+        "source_site": "21Shares",
+        "hq": "Zürich",
+    },
+    "near": {
+        "board": "nearfoundation",
+        "company": "NEAR Foundation",
+        "source_site": "NEAR Foundation",
         "hq": "Zug",
     },
 }
@@ -1028,6 +1075,48 @@ LEVER_SOURCES = {
         "source_site": "SwissBorg",
         "hq": "Lausanne",
     },
+    "swissblock": {
+        "board": "swissblock",
+        "company": "Swissblock",
+        "source_site": "Swissblock",
+        "hq": "Baar",
+    },
+    "wisdomtree": {
+        "board": "wisdomtree",
+        "company": "WisdomTree",
+        "source_site": "WisdomTree",
+        "hq": "Zürich",
+    },
+}
+
+ASHBY_SOURCES = {
+    "ethereum-ashby": {
+        "board": "ethereum-foundation",
+        "company": "Ethereum Foundation",
+        "source_site": "Ethereum Foundation",
+        "hq": "Zug",
+    },
+    "chainalysis": {
+        "board": "chainalysis-careers",
+        "company": "Chainalysis",
+        "source_site": "Chainalysis",
+        "hq": "Zürich",
+    },
+    "hedera": {
+        "board": "hashgraph",
+        "company": "Hedera / Hashgraph",
+        "source_site": "Hedera",
+        "hq": "Zürich",
+    },
+}
+
+BAMBOOHR_SOURCES = {
+    "anapaya": {
+        "slug": "anapaya",
+        "company": "Anapaya Systems",
+        "source_site": "Anapaya Systems",
+        "hq": "Zürich",
+    },
 }
 
 # Firmen mit eigener ATS-Quelle: SwissDevJobs-Karten würden sonst Duplikate
@@ -1040,16 +1129,84 @@ SMARTRECRUITERS_SOURCES = {
         "company": "Swissquote",
         "source_site": "Swissquote",
         "hq": "Gland",
-        "keywords": ("crypto", "blockchain", "digital asset", "web3", "defi"),
+        "filter_web3": True,
+    },
+    "ethereum": {
+        "slug": "ethereumfoundation",
+        "company": "Ethereum Foundation",
+        "source_site": "Ethereum Foundation",
+        "hq": "Zug",
+        "filter_web3": False,
     },
 }
 
+WORKDAY_SOURCES = {
+    "vontobel": {
+        "url": "https://vontobel.wd3.myworkdayjobs.com/en-US/Vontobel_External_Career",
+        "tenant": "vontobel",
+        "site": "Vontobel_External_Career",
+        "company": "Vontobel",
+        "source_site": "Vontobel",
+        "hq": "Zürich",
+    },
+    "juliusbaer": {
+        "url": "https://juliusbaer.wd3.myworkdayjobs.com/en-US/External",
+        "tenant": "juliusbaer",
+        "site": "External",
+        "company": "Julius Bär",
+        "source_site": "Julius Bär",
+        "hq": "Zürich",
+    },
+    "pwc-ch": {
+        "url": "https://pwc.wd3.myworkdayjobs.com/en-US/Global_Experienced_Careers?locationCountry=187134fccb084a0ea9b4b95f23890dbe",
+        "tenant": "pwc",
+        "site": "Global_Experienced_Careers",
+        "company": "PwC Schweiz",
+        "source_site": "PwC Schweiz",
+        "hq": "Zürich",
+        "facets": {"locationCountry": ["187134fccb084a0ea9b4b95f23890dbe"]},
+    },
+}
 
-def pick_swiss_office(offices: list[str], hq: str) -> str:
-    """Wählt den Schweizer Standort aus einer ATS-Standortliste."""
+WEB3_ADJACENT_QUERIES = (
+    "blockchain",
+    "web3",
+    "crypto",
+    "digital assets",
+    "tokenization",
+    "defi",
+    "smart contract",
+)
+
+WEB3_ADJACENT_RE = re.compile(
+    r"\b(blockchain|web3|crypto(?:currency|currencies)?|digital\s+assets?|tokeni[sz]ation|defi|smart\s+contracts?)\b",
+    re.IGNORECASE,
+)
+
+# Generische Consulting-/Corporate-Floskeln, die sonst normale SAP-/Audit-Jobs
+# fälschlicherweise als Web3-Stellen matchen würden.
+WEB3_BOILERPLATE_RE = re.compile(
+    r"(?:artificial intelligence,\s*blockchain,\s*and\s*iot"
+    r"|banks,\s*(?:asset\s*manan?gers,\s*)?insurances,\s*crypto\s*companies)",
+    re.IGNORECASE,
+)
+
+
+def is_web3_adjacent_match(titel: str, beschreibung: str) -> bool:
+    """Strikter Web3-/Digital-Asset-Filter für Banken, Big4 und Kanzleien."""
+    if WEB3_ADJACENT_RE.search(titel or ""):
+        return True
+    bereinigt = WEB3_BOILERPLATE_RE.sub(" ", beschreibung or "")
+    return bool(WEB3_ADJACENT_RE.search(bereinigt))
+
+
+def pick_swiss_office(offices: list[str], hq: str, allow_bare_remote: bool = False) -> str:
+    """Wählt den Schweizer Standort aus einer ATS-Standortliste (ohne Global Remote)."""
     for office in offices:
         office = clean_text(office)
         if not office:
+            continue
+        if not allow_bare_remote and is_bare_remote(office):
             continue
         if office.lower() in {"switzerland", "schweiz", "suisse", "ch"}:
             return hq
@@ -1103,6 +1260,9 @@ async def scrape_workable(key: str, stats: dict) -> list[dict]:
                 ]))]
 
             roh_ort = pick_swiss_office(offices, cfg["hq"])
+            if is_bare_remote(roh_ort):
+                stats["ausserhalb_ch"] = stats.get("ausserhalb_ch", 0) + 1
+                continue
             ort, kanton = swiss_location(roh_ort, cfg["hq"])
             if not ort:
                 stats["ausserhalb_ch"] = stats.get("ausserhalb_ch", 0) + 1
@@ -1168,6 +1328,9 @@ async def scrape_personio(key: str, stats: dict) -> list[dict]:
             if not offices:
                 offices = [clean_text(eintrag.get("office"))]
             roh_ort = pick_swiss_office(offices, cfg["hq"])
+            if is_bare_remote(roh_ort):
+                stats["ausserhalb_ch"] = stats.get("ausserhalb_ch", 0) + 1
+                continue
             ort, kanton = swiss_location(roh_ort, cfg["hq"])
             if not ort:
                 stats["ausserhalb_ch"] = stats.get("ausserhalb_ch", 0) + 1
@@ -1500,8 +1663,6 @@ async def scrape_smartrecruiters(key: str, stats: dict) -> list[dict]:
     for eintrag in eintraege:
         try:
             titel = clean_text(eintrag.get("name"))
-            if not any(k in titel.lower() for k in cfg["keywords"]):
-                continue
             adresse = eintrag.get("location") or {}
             if clean_text(adresse.get("country")).lower() != "ch":
                 stats["ausserhalb_ch"] = stats.get("ausserhalb_ch", 0) + 1
@@ -1510,6 +1671,9 @@ async def scrape_smartrecruiters(key: str, stats: dict) -> list[dict]:
                 clean_text(adresse.get("city")),
                 clean_text(adresse.get("country")),
             ]))
+            if not roh_ort or is_bare_remote(roh_ort):
+                stats["ausserhalb_ch"] = stats.get("ausserhalb_ch", 0) + 1
+                continue
             ort, kanton = swiss_location(roh_ort, cfg["hq"])
             if not ort:
                 stats["ausserhalb_ch"] = stats.get("ausserhalb_ch", 0) + 1
@@ -1520,10 +1684,17 @@ async def scrape_smartrecruiters(key: str, stats: dict) -> list[dict]:
                 f"https://api.smartrecruiters.com/v1/companies/{cfg['slug']}/postings/{posting_id}"
             )
             abschnitte = (detail.get("jobAd") or {}).get("sections") or {}
-            beschreibung = strip_html(" ".join(
-                f"{teil.get('title', '')}: {teil.get('text', '')}"
+            beschreibung = strip_html("\n\n".join(
+                f"{teil.get('title', '')}\n{teil.get('text', '')}"
                 for teil in abschnitte.values() if isinstance(teil, dict)
             ))
+            rolle_text = strip_html("\n\n".join(
+                f"{teil.get('title', '')}\n{teil.get('text', '')}"
+                for sec_key, teil in abschnitte.items()
+                if isinstance(teil, dict) and sec_key != "companyDescription"
+            ))
+            if cfg.get("filter_web3") and not is_web3_adjacent_match(titel, rolle_text):
+                continue
             job_url = f"https://jobs.smartrecruiters.com/{cfg['slug']}/{posting_id}"
 
             job = make_job(
@@ -1549,6 +1720,726 @@ async def scrape_smartrecruiters(key: str, stats: dict) -> list[dict]:
         except Exception as exc:
             stats["fehler"] += 1
             log(f"  Fehler bei SmartRecruiters-Eintrag: {type(exc).__name__}: {exc}")
+    return jobs
+
+
+async def scrape_ashby(key: str, stats: dict) -> list[dict]:
+    cfg = ASHBY_SOURCES[key]
+    url = f"https://api.ashbyhq.com/posting-api/job-board/{cfg['board']}"
+    log(f"{cfg['company']}: {url}")
+    try:
+        daten = http_get_json(url)
+    except Exception as exc:
+        stats["fehler"] += 1
+        log(f"  ATS nicht erreichbar: {type(exc).__name__}: {exc}")
+        return []
+
+    eintraege = daten.get("jobs", []) if isinstance(daten, dict) else []
+    log(f"  {len(eintraege)} Inserate im Ashby-Board gefunden.")
+    jobs: list[dict] = []
+
+    for eintrag in eintraege:
+        try:
+            kandidaten = [clean_text(eintrag.get("location"))]
+            for sec in eintrag.get("secondaryLocations") or []:
+                if isinstance(sec, dict):
+                    kandidaten.append(clean_text(sec.get("locationName")))
+            roh_ort = pick_swiss_office(kandidaten, cfg["hq"])
+            if not roh_ort or is_bare_remote(roh_ort):
+                stats["ausserhalb_ch"] = stats.get("ausserhalb_ch", 0) + 1
+                continue
+            ort, kanton = swiss_location(roh_ort, cfg["hq"])
+            if not ort:
+                stats["ausserhalb_ch"] = stats.get("ausserhalb_ch", 0) + 1
+                continue
+
+            titel = clean_text(eintrag.get("title"))
+            if not titel:
+                continue
+            beschreibung = strip_html(
+                eintrag.get("descriptionHtml") or eintrag.get("descriptionPlain") or ""
+            )
+            job_url = eintrag.get("jobUrl") or eintrag.get("applyUrl") or ""
+            apply_url = eintrag.get("applyUrl") or job_url
+
+            job = make_job(
+                title=titel,
+                company=cfg["company"],
+                location=ort,
+                workplace_type=normalize_workplace(
+                    roh_ort, titel, beschreibung[:1500],
+                    "remote" if eintrag.get("isRemote") else "",
+                ),
+                employment_type=normalize_percent(titel, beschreibung[:2000]),
+                tags=derive_tags(
+                    titel=f"{titel} {eintrag.get('department', '')}",
+                    beschreibung=beschreibung,
+                    extra=[eintrag.get("department", ""), eintrag.get("team", "")],
+                    kanton=kanton,
+                ),
+                summary=beschreibung,
+                source_url=job_url,
+                apply_url=apply_url,
+                source_site=cfg["source_site"],
+                posted_at=iso_date(eintrag.get("publishedAt")),
+            )
+            jobs.append(job)
+            log(f"  {job['title']} – {job['location']} (summary {len(job['summary'] or '')} Zeichen)")
+        except Exception as exc:
+            stats["fehler"] += 1
+            log(f"  Fehler bei Ashby-Eintrag: {type(exc).__name__}: {exc}")
+
+    return jobs
+
+
+async def scrape_bamboohr(key: str, stats: dict) -> list[dict]:
+    cfg = BAMBOOHR_SOURCES[key]
+    url = f"https://{cfg['slug']}.bamboohr.com/careers/list"
+    log(f"{cfg['company']}: {url}")
+    try:
+        daten = http_get_json(url)
+    except Exception as exc:
+        stats["fehler"] += 1
+        log(f"  ATS nicht erreichbar: {type(exc).__name__}: {exc}")
+        return []
+
+    eintraege = daten.get("result", []) if isinstance(daten, dict) else []
+    log(f"  {len(eintraege)} Inserate im BambooHR-Board gefunden.")
+    jobs: list[dict] = []
+
+    for eintrag in eintraege:
+        try:
+            titel = clean_text(eintrag.get("jobOpeningName"))
+            if not titel or titel.lower().startswith("talent pipeline"):
+                continue
+            loc = eintrag.get("location") or {}
+            roh_ort = ", ".join(filter(None, [
+                clean_text(loc.get("city")),
+                clean_text(loc.get("state")),
+                clean_text(loc.get("addressCountry")),
+            ]))
+            if not roh_ort or is_bare_remote(roh_ort):
+                stats["ausserhalb_ch"] = stats.get("ausserhalb_ch", 0) + 1
+                continue
+            ort, kanton = swiss_location(roh_ort, cfg["hq"])
+            if not ort:
+                stats["ausserhalb_ch"] = stats.get("ausserhalb_ch", 0) + 1
+                continue
+
+            jid = eintrag.get("id")
+            detail_json = http_get_json(
+                f"https://{cfg['slug']}.bamboohr.com/careers/{jid}/detail"
+            )
+            info = (detail_json.get("result") or {}).get("jobOpening") or {}
+            beschreibung = strip_html(info.get("description") or "")
+            job_url = info.get("jobOpeningShareUrl") or f"https://{cfg['slug']}.bamboohr.com/careers/{jid}"
+
+            job = make_job(
+                title=titel,
+                company=cfg["company"],
+                location=ort,
+                workplace_type=normalize_workplace(roh_ort, titel, beschreibung[:1500]),
+                employment_type=normalize_percent(titel, beschreibung[:2000]),
+                tags=derive_tags(
+                    titel=titel,
+                    beschreibung=beschreibung,
+                    extra=[info.get("departmentLabel", "")],
+                    kanton=kanton,
+                ),
+                summary=beschreibung,
+                source_url=job_url,
+                apply_url=job_url,
+                source_site=cfg["source_site"],
+            )
+            jobs.append(job)
+            log(f"  {job['title']} – {job['location']} (summary {len(job['summary'] or '')} Zeichen)")
+        except Exception as exc:
+            stats["fehler"] += 1
+            log(f"  Fehler bei BambooHR-Eintrag: {type(exc).__name__}: {exc}")
+
+    return jobs
+
+
+async def scrape_wyden(page, stats: dict) -> list[dict]:
+    """Wyden (Zürich): Karriereseite verlinkt per JS auf wyden.kenjo.io."""
+    careers_url = "https://www.wyden.io/company/career/"
+    log(f"Wyden: {careers_url}")
+    urls: list[str] = []
+    if await goto(page, careers_url):
+        await asyncio.sleep(2.0)
+        try:
+            html_src = await page.content()
+            urls = sorted(set(re.findall(r'https://wyden\.kenjo\.io/[a-z0-9\-]+', html_src, re.IGNORECASE)))
+        except Exception:
+            urls = []
+    log(f"  {len(urls)} Kenjo-Links auf wyden.io gefunden.")
+    jobs: list[dict] = []
+
+    for url in urls:
+        try:
+            detail_html = http_get(url)
+            posting = json_ld_jobposting(detail_html) or {}
+            titel = clean_text(posting.get("title"))
+            if not titel:
+                continue
+            loc_obj = posting.get("jobLocation") or {}
+            if isinstance(loc_obj, list):
+                loc_obj = loc_obj[0] if loc_obj else {}
+            adresse = (loc_obj.get("address") or {}) if isinstance(loc_obj, dict) else {}
+            roh_ort = location_from_postal(adresse)
+            ort, kanton = swiss_location(roh_ort, "Zürich")
+            if not ort:
+                stats["ausserhalb_ch"] = stats.get("ausserhalb_ch", 0) + 1
+                continue
+            beschreibung = strip_html(posting.get("description") or "")
+            job = make_job(
+                title=titel,
+                company="Wyden",
+                location=ort,
+                workplace_type=normalize_workplace(roh_ort, titel, beschreibung[:1500]),
+                employment_type=normalize_percent(titel, beschreibung[:2000]),
+                tags=derive_tags(titel=titel, beschreibung=beschreibung, kanton=kanton),
+                summary=beschreibung,
+                source_url=url,
+                apply_url=url,
+                source_site="Wyden",
+                posted_at=iso_date(posting.get("datePosted")),
+            )
+            jobs.append(job)
+            log(f"  {job['title']} – {job['location']} (summary {len(job['summary'] or '')} Zeichen)")
+        except Exception as exc:
+            stats["fehler"] += 1
+            log(f"  Fehler bei Wyden-Eintrag: {type(exc).__name__}: {exc}")
+    return jobs
+
+
+async def scrape_mathrix(stats: dict) -> list[dict]:
+    """Mathrix (Zug): Homerun-Jobboard mit JSON-LD."""
+    board_url = "https://jobs.mathrix.com/"
+    log(f"Mathrix: {board_url}")
+    try:
+        html_src = http_get(board_url)
+    except Exception as exc:
+        stats["fehler"] += 1
+        log(f"  Board nicht erreichbar: {type(exc).__name__}: {exc}")
+        return []
+
+    pfade = sorted(set(re.findall(r'href="(/o/[a-z0-9\-]+)"', html_src, re.IGNORECASE)))
+    log(f"  {len(pfade)} Inserate auf jobs.mathrix.com gefunden.")
+    jobs: list[dict] = []
+
+    for pfad in pfade:
+        url = urljoin(board_url, pfad)
+        try:
+            detail_html = http_get(url)
+            posting = json_ld_jobposting(detail_html) or {}
+            titel = clean_text(posting.get("title"))
+            if not titel:
+                continue
+            loc_obj = posting.get("jobLocation") or []
+            if isinstance(loc_obj, list):
+                loc_obj = loc_obj[0] if loc_obj else {}
+            adresse = (loc_obj.get("address") or {}) if isinstance(loc_obj, dict) else {}
+            roh_ort = location_from_postal(adresse)
+            if not roh_ort or is_bare_remote(roh_ort):
+                stats["ausserhalb_ch"] = stats.get("ausserhalb_ch", 0) + 1
+                continue
+            ort, kanton = swiss_location(roh_ort, "Zug")
+            if not ort:
+                stats["ausserhalb_ch"] = stats.get("ausserhalb_ch", 0) + 1
+                continue
+            beschreibung = strip_html(posting.get("description") or "")
+            job = make_job(
+                title=titel,
+                company="Mathrix",
+                location=ort,
+                workplace_type=normalize_workplace(roh_ort, titel, beschreibung[:1500]),
+                employment_type=normalize_percent(titel, beschreibung[:2000]),
+                tags=derive_tags(titel=titel, beschreibung=beschreibung, kanton=kanton),
+                summary=beschreibung,
+                source_url=url,
+                apply_url=url,
+                source_site="Mathrix",
+                posted_at=iso_date(posting.get("datePosted")),
+            )
+            jobs.append(job)
+            log(f"  {job['title']} – {job['location']} (summary {len(job['summary'] or '')} Zeichen)")
+        except Exception as exc:
+            stats["fehler"] += 1
+            log(f"  Fehler bei Mathrix-Eintrag: {type(exc).__name__}: {exc}")
+    return jobs
+
+
+async def scrape_chainsecurity(stats: dict) -> list[dict]:
+    """ChainSecurity (Zürich): Team-/Karriereseite mit JSON-LD."""
+    about_url = "https://www.chainsecurity.com/about/"
+    log(f"ChainSecurity: {about_url}")
+    try:
+        html_src = http_get(about_url)
+    except Exception as exc:
+        stats["fehler"] += 1
+        log(f"  Seite nicht erreichbar: {type(exc).__name__}: {exc}")
+        return []
+
+    pfade = sorted(set(re.findall(r'/jobs/[a-z0-9\-]+/?', html_src, re.IGNORECASE)))
+    log(f"  {len(pfade)} Inserate auf chainsecurity.com gefunden.")
+    jobs: list[dict] = []
+
+    for pfad in pfade:
+        url = urljoin("https://www.chainsecurity.com", pfad)
+        try:
+            detail_html = http_get(url)
+            posting = json_ld_jobposting(detail_html) or {}
+            titel = clean_text(posting.get("title"))
+            if not titel:
+                continue
+            loc_obj = posting.get("jobLocation") or {}
+            if isinstance(loc_obj, list):
+                loc_obj = loc_obj[0] if loc_obj else {}
+            adresse = (loc_obj.get("address") or {}) if isinstance(loc_obj, dict) else {}
+            roh_ort = location_from_postal(adresse) or "Zürich, CH"
+            ort, kanton = swiss_location(roh_ort, "Zürich")
+            if not ort:
+                stats["ausserhalb_ch"] = stats.get("ausserhalb_ch", 0) + 1
+                continue
+            beschreibung = strip_html(posting.get("description") or "")
+            job = make_job(
+                title=titel,
+                company="ChainSecurity",
+                location=ort,
+                workplace_type=normalize_workplace(roh_ort, titel, beschreibung[:1500]),
+                employment_type=normalize_percent(titel, beschreibung[:2000]),
+                tags=derive_tags(
+                    titel=titel, beschreibung=beschreibung,
+                    extra=["Web3", "Security", "Smart Contracts"], kanton=kanton,
+                ),
+                summary=beschreibung,
+                source_url=url,
+                apply_url=url,
+                source_site="ChainSecurity",
+                posted_at=iso_date(posting.get("datePosted")),
+            )
+            jobs.append(job)
+            log(f"  {job['title']} – {job['location']} (summary {len(job['summary'] or '')} Zeichen)")
+        except Exception as exc:
+            stats["fehler"] += 1
+            log(f"  Fehler bei ChainSecurity-Eintrag: {type(exc).__name__}: {exc}")
+    return jobs
+
+
+async def scrape_workday(page, key: str, stats: dict) -> list[dict]:
+    """Workday-Portale (Vontobel, Julius Bär, PwC Schweiz) mit striktem Web3-Filter."""
+    cfg = WORKDAY_SOURCES[key]
+    log(f"{cfg['company']}: {cfg['url']} (Workday + Web3-Filter)")
+    if not await goto(page, cfg["url"]):
+        stats["fehler"] += 1
+        return []
+    await asyncio.sleep(3.0)
+
+    api_base = f"/wday/cxs/{cfg['tenant']}/{cfg['site']}"
+    facets = cfg.get("facets") or {}
+    gesehen: dict[str, dict] = {}
+
+    for kw in WEB3_ADJACENT_QUERIES:
+        try:
+            res = await page.evaluate(
+                """async ([apiUrl, kw, facets]) => {
+                    const r = await fetch(apiUrl + '/jobs', {
+                        method: 'POST',
+                        headers: {'Content-Type': 'application/json', 'Accept': 'application/json'},
+                        body: JSON.stringify({appliedFacets: facets, limit: 20, offset: 0, searchText: kw})
+                    });
+                    return r.ok ? await r.json() : {};
+                }""",
+                [api_base, kw, facets],
+            )
+            for jp in (res.get("jobPostings") or []):
+                ep = jp.get("externalPath")
+                if ep and ep not in gesehen:
+                    gesehen[ep] = jp
+        except Exception as exc:
+            log(f"  Workday-Suche Fehler ({kw}): {type(exc).__name__}: {exc}")
+
+    log(f"  {len(gesehen)} Kandidaten aus Workday-Suche, prüfe CH + Keywords.")
+    jobs: list[dict] = []
+
+    for ep, jp in gesehen.items():
+        try:
+            det = await page.evaluate(
+                """async ([apiUrl, ep]) => {
+                    const r = await fetch(apiUrl + ep, {headers: {'Accept': 'application/json'}});
+                    return r.ok ? await r.json() : {};
+                }""",
+                [api_base, ep],
+            )
+            info = det.get("jobPostingInfo") or {}
+            titel = clean_text(info.get("title") or jp.get("title"))
+            land = clean_text((info.get("country") or {}).get("descriptor"))
+            roh_ort = clean_text(info.get("location") or jp.get("locationsText"))
+            if land and land.lower() not in {"switzerland", "schweiz", "suisse"}:
+                stats["ausserhalb_ch"] = stats.get("ausserhalb_ch", 0) + 1
+                continue
+            if not roh_ort or is_bare_remote(roh_ort):
+                stats["ausserhalb_ch"] = stats.get("ausserhalb_ch", 0) + 1
+                continue
+            ort, kanton = swiss_location(roh_ort, cfg["hq"])
+            if not ort:
+                stats["ausserhalb_ch"] = stats.get("ausserhalb_ch", 0) + 1
+                continue
+
+            beschreibung = strip_html(info.get("jobDescription") or "")
+            if not is_web3_adjacent_match(titel, beschreibung):
+                continue
+
+            job_url = info.get("externalUrl") or (
+                f"https://{cfg['tenant']}.wd3.myworkdayjobs.com/en-US/{cfg['site']}{ep}"
+            )
+            job = make_job(
+                title=titel,
+                company=cfg["company"],
+                location=ort,
+                workplace_type=normalize_workplace(roh_ort, titel, beschreibung[:1500]),
+                employment_type=normalize_percent(titel, beschreibung[:2000]),
+                tags=derive_tags(titel=titel, beschreibung=beschreibung, kanton=kanton),
+                summary=beschreibung,
+                source_url=job_url,
+                apply_url=job_url,
+                source_site=cfg["source_site"],
+                posted_at=iso_date(info.get("startDate")),
+            )
+            jobs.append(job)
+            log(f"  {job['title']} – {job['location']} (summary {len(job['summary'] or '')} Zeichen)")
+        except Exception as exc:
+            stats["fehler"] += 1
+            log(f"  Fehler bei Workday-Eintrag: {type(exc).__name__}: {exc}")
+
+    return jobs
+
+
+async def _scrape_rmk_search(
+    page,
+    *,
+    company: str,
+    base_url: str,
+    search_urls: list[str],
+    link_selector: str,
+    hq: str,
+    stats: dict,
+) -> list[dict]:
+    """Gemeinsamer Scraper für SAP-SuccessFactors-/RMK-Portale (PostFinance, ZKB)."""
+    log(f"{company}: {base_url} (Web3-Filter)")
+    kandidaten: dict[str, str] = {}
+    for surl in search_urls:
+        if not await goto(page, surl):
+            continue
+        await asyncio.sleep(1.5)
+        try:
+            links = await page.eval_on_selector_all(
+                link_selector,
+                "els => els.map(a => ({t: (a.innerText || '').replace(/\\s+/g, ' ').trim(), h: a.href})).filter(x => x.t && x.h)",
+            )
+            for item in links:
+                kandidaten[item["h"].split("?")[0]] = item["t"]
+        except Exception:
+            continue
+
+    log(f"  {len(kandidaten)} Kandidaten gefunden, prüfe Detailseiten + Web3-Keywords.")
+    jobs: list[dict] = []
+    for url in sorted(kandidaten):
+        try:
+            detail_html = http_get(url)
+            posting = json_ld_jobposting(detail_html) or {}
+            titel = clean_text(posting.get("title"))
+            if not titel or "${" in titel:
+                for raw_h1 in re.findall(r"(?is)<h1[^>]*>(.*?)</h1>", detail_html):
+                    cand = clean_text(re.sub(r"<[^>]+>", " ", raw_h1))
+                    if cand and "${" not in cand:
+                        titel = cand
+                        break
+            if not titel or "${" in titel:
+                raw_t = (re.findall(r"(?is)<title[^>]*>(.*?)</title>", detail_html) or [""])[0]
+                titel = clean_text(raw_t.split("|")[0].replace("Stellendetails", ""))
+            if not titel or "${" in titel:
+                titel = clean_text(re.sub(r"\s+Vor\s+\d+\s+Tagen.*$", "", kandidaten[url]))
+            if not titel:
+                continue
+            loc_obj = posting.get("jobLocation") or {}
+            if isinstance(loc_obj, list):
+                loc_obj = loc_obj[0] if loc_obj else {}
+            adresse = (loc_obj.get("address") or {}) if isinstance(loc_obj, dict) else {}
+            roh_ort = location_from_postal(adresse) or kandidaten[url]
+            ort, kanton = swiss_location(roh_ort, hq)
+            if not ort:
+                ort, kanton = hq, None
+            beschreibung = strip_html(posting.get("description") or "")
+            if not beschreibung or len(beschreibung) < 200:
+                if await goto(page, url):
+                    await asyncio.sleep(1.2)
+                    for sel in (".jobDisplayShell", ".job", "main"):
+                        try:
+                            txt = await page.locator(sel).first.inner_text(timeout=2000)
+                            if txt and len(clean_text(txt)) >= 200:
+                                beschreibung = txt
+                                break
+                        except Exception:
+                            continue
+            if not is_web3_adjacent_match(titel, beschreibung):
+                continue
+            job = make_job(
+                title=titel,
+                company=company,
+                location=ort,
+                workplace_type=normalize_workplace(roh_ort, titel, beschreibung[:1500]),
+                employment_type=normalize_percent(titel, beschreibung[:2000]),
+                tags=derive_tags(titel=titel, beschreibung=beschreibung, kanton=kanton),
+                summary=beschreibung,
+                source_url=url,
+                apply_url=url,
+                source_site=company,
+                posted_at=iso_date(posting.get("datePosted")),
+            )
+            jobs.append(job)
+            log(f"  {job['title']} – {job['location']} (summary {len(job['summary'] or '')} Zeichen)")
+        except Exception as exc:
+            stats["fehler"] += 1
+            log(f"  Fehler bei {company}-Eintrag: {type(exc).__name__}: {exc}")
+    return jobs
+
+
+async def scrape_postfinance(page, stats: dict) -> list[dict]:
+    search_urls = [
+        f"https://jobs.postfinance.ch/search?locale=de_DE&q={quote(kw)}"
+        for kw in WEB3_ADJACENT_QUERIES
+    ]
+    return await _scrape_rmk_search(
+        page,
+        company="PostFinance",
+        base_url="https://jobs.postfinance.ch/search?locale=de_DE",
+        search_urls=search_urls,
+        link_selector='a[href*="/job/"]',
+        hq="Bern",
+        stats=stats,
+    )
+
+
+async def scrape_zkb(page, stats: dict) -> list[dict]:
+    search_urls = [
+        f"https://jobs.zkb.ch/search/?createNewAlert=false&q={quote(kw)}"
+        for kw in WEB3_ADJACENT_QUERIES
+    ]
+    return await _scrape_rmk_search(
+        page,
+        company="Zürcher Kantonalbank",
+        base_url="https://jobs.zkb.ch/search/",
+        search_urls=search_urls,
+        link_selector='a[href*="/job/"]',
+        hq="Zürich",
+        stats=stats,
+    )
+
+
+async def scrape_ey_ch(stats: dict) -> list[dict]:
+    """EY Schweiz (careers.ey.com) mit striktem CH- und Web3-Filter."""
+    log("EY Schweiz: https://careers.ey.com/ey/search/?locationsearch=Switzerland (Web3-Filter)")
+    kandidaten: set[str] = set()
+    for kw in WEB3_ADJACENT_QUERIES:
+        try:
+            html_src = http_get(
+                f"https://careers.ey.com/ey/search/?q={quote(kw)}&locationsearch=Switzerland"
+            )
+            for pfad in re.findall(r'href="(/ey/job/[^"]+)"', html_src):
+                kandidaten.add("https://careers.ey.com" + pfad)
+        except Exception as exc:
+            log(f"  EY-Suche Fehler ({kw}): {type(exc).__name__}: {exc}")
+
+    log(f"  {len(kandidaten)} Kandidaten gefunden, prüfe Detailseiten + Web3-Keywords.")
+    jobs: list[dict] = []
+    for url in sorted(kandidaten):
+        try:
+            detail_html = http_get(url)
+            posting = json_ld_jobposting(detail_html) or {}
+            titel = clean_text(posting.get("title"))
+            if not titel:
+                for raw_h1 in re.findall(r"(?is)<h1[^>]*>(.*?)</h1>", detail_html):
+                    cand = clean_text(re.sub(r"<[^>]+>", " ", raw_h1))
+                    if cand and "${" not in cand:
+                        titel = cand
+                        break
+            if not titel:
+                raw_t = (re.findall(r"(?is)<title[^>]*>(.*?)</title>", detail_html) or [""])[0]
+                titel = clean_text(re.sub(r"\s*Job Details.*$", "", raw_t))
+            if not titel:
+                continue
+            loc_obj = posting.get("jobLocation") or {}
+            if isinstance(loc_obj, list):
+                loc_obj = loc_obj[0] if loc_obj else {}
+            adresse = (loc_obj.get("address") or {}) if isinstance(loc_obj, dict) else {}
+            roh_ort = location_from_postal(adresse)
+            if not roh_ort:
+                slug_part = url.split("/ey/job/")[-1].split("/")[0].replace("-", " ")
+                roh_ort = f"{slug_part}, Switzerland"
+            if not roh_ort or is_bare_remote(roh_ort):
+                stats["ausserhalb_ch"] = stats.get("ausserhalb_ch", 0) + 1
+                continue
+            ort, kanton = swiss_location(roh_ort, "Zürich")
+            if not ort:
+                stats["ausserhalb_ch"] = stats.get("ausserhalb_ch", 0) + 1
+                continue
+            beschreibung = strip_html(posting.get("description") or "")
+            if not beschreibung or len(beschreibung) < 200:
+                jd_match = re.search(
+                    r'(?is)<span[^>]+class=["\'][^"\']*jobdescription[^"\']*["\'][^>]*>([\s\S]*?)</span>\s*</div>',
+                    detail_html,
+                )
+                if not jd_match:
+                    jd_match = re.search(
+                        r'(?is)<div[^>]+class=["\'][^"\']*jobdescription[^"\']*["\'][^>]*>([\s\S]*?)</div>',
+                        detail_html,
+                    )
+                beschreibung = html_to_text(jd_match.group(1) if jd_match else detail_html)
+            if not is_web3_adjacent_match(titel, beschreibung):
+                continue
+            job = make_job(
+                title=titel,
+                company="EY Schweiz",
+                location=ort,
+                workplace_type=normalize_workplace(roh_ort, titel, beschreibung[:1500]),
+                employment_type=normalize_percent(titel, beschreibung[:2000]),
+                tags=derive_tags(titel=titel, beschreibung=beschreibung, kanton=kanton),
+                summary=beschreibung,
+                source_url=url,
+                apply_url=url,
+                source_site="EY Schweiz",
+                posted_at=iso_date(posting.get("datePosted")),
+            )
+            jobs.append(job)
+            log(f"  {job['title']} – {job['location']} (summary {len(job['summary'] or '')} Zeichen)")
+        except Exception as exc:
+            stats["fehler"] += 1
+            log(f"  Fehler bei EY-Eintrag: {type(exc).__name__}: {exc}")
+    return jobs
+
+
+async def scrape_deloitte_ch(stats: dict) -> list[dict]:
+    """Deloitte Schweiz (apply.deloitte.ch) mit striktem Web3-Filter."""
+    log("Deloitte Schweiz: https://apply.deloitte.ch/CHCareers (Web3-Filter)")
+    kandidaten: set[str] = set()
+    for kw in WEB3_ADJACENT_QUERIES:
+        try:
+            html_src = http_get(f"https://apply.deloitte.ch/CHCareers/SearchJobs/{quote(kw)}")
+            for link in re.findall(r'https://apply\.deloitte\.ch/CHCareers/JobDetail/[^"\'<\s]+', html_src):
+                kandidaten.add(link)
+        except Exception as exc:
+            log(f"  Deloitte-Suche Fehler ({kw}): {type(exc).__name__}: {exc}")
+
+    log(f"  {len(kandidaten)} Kandidaten gefunden, prüfe Detailseiten + Web3-Keywords.")
+    jobs: list[dict] = []
+    for url in sorted(kandidaten):
+        try:
+            detail_html = http_get(url)
+            posting = json_ld_jobposting(detail_html) or {}
+            titel = clean_text(posting.get("title")) or clean_text(
+                re.sub(r"<[^>]+>", " ", (re.findall(r"(?is)<h1[^>]*>(.*?)</h1>", detail_html) or [""])[0])
+            )
+            if not titel:
+                continue
+            beschreibung = strip_html(posting.get("description") or "")
+            if not beschreibung or len(beschreibung) < 200:
+                haupt = re.search(r"(?is)<main[\s\S]*?</main>", detail_html)
+                beschreibung = html_to_text(haupt.group(0) if haupt else detail_html)
+            if not is_web3_adjacent_match(titel, beschreibung):
+                continue
+            loc_obj = posting.get("jobLocation") or {}
+            if isinstance(loc_obj, list):
+                loc_obj = loc_obj[0] if loc_obj else {}
+            adresse = (loc_obj.get("address") or {}) if isinstance(loc_obj, dict) else {}
+            roh_ort = location_from_postal(adresse) or "Zürich, Switzerland"
+            ort, kanton = swiss_location(roh_ort, "Zürich")
+            if not ort:
+                ort, kanton = "Zürich", "ZH"
+            job = make_job(
+                title=titel,
+                company="Deloitte Schweiz",
+                location=ort,
+                workplace_type=normalize_workplace(roh_ort, titel, beschreibung[:1500]),
+                employment_type=normalize_percent(titel, beschreibung[:2000]),
+                tags=derive_tags(titel=titel, beschreibung=beschreibung, kanton=kanton),
+                summary=beschreibung,
+                source_url=url,
+                apply_url=url,
+                source_site="Deloitte Schweiz",
+                posted_at=iso_date(posting.get("datePosted")),
+            )
+            jobs.append(job)
+            log(f"  {job['title']} – {job['location']} (summary {len(job['summary'] or '')} Zeichen)")
+        except Exception as exc:
+            stats["fehler"] += 1
+            log(f"  Fehler bei Deloitte-Eintrag: {type(exc).__name__}: {exc}")
+    return jobs
+
+
+async def scrape_kpmg_ch(stats: dict) -> list[dict]:
+    """KPMG Schweiz (Prospective-API) mit striktem Web3-Filter."""
+    log("KPMG Schweiz: https://ohws.prospective.ch/public/v1/medium/1693/jobs (Web3-Filter)")
+    alle: list[dict] = []
+    offset = 0
+    while True:
+        try:
+            daten = http_get_json(
+                f"https://ohws.prospective.ch/public/v1/medium/1693/jobs?lang=en&offset={offset}&limit=50"
+            )
+        except Exception as exc:
+            stats["fehler"] += 1
+            log(f"  API nicht erreichbar: {type(exc).__name__}: {exc}")
+            break
+        batch = daten.get("jobs", []) if isinstance(daten, dict) else []
+        if not batch:
+            break
+        alle.extend(batch)
+        offset += len(batch)
+        if offset >= int(daten.get("total") or 0):
+            break
+
+    log(f"  {len(alle)} KPMG-CH-Inserate geladen, filtere nach Web3-Keywords.")
+    jobs: list[dict] = []
+    for eintrag in alle:
+        try:
+            titel = clean_text(eintrag.get("title"))
+            attrs = eintrag.get("attributes") or {}
+            text_teile = []
+            for v in attrs.values():
+                if isinstance(v, list):
+                    text_teile.extend(str(x) for x in v)
+                elif isinstance(v, str):
+                    text_teile.append(v)
+            beschreibung = strip_html("\n\n".join(text_teile))
+            if not is_web3_adjacent_match(titel, beschreibung):
+                continue
+            roh_ort = ", ".join(str(x) for x in (attrs.get("30") or attrs.get("20") or ["Zürich"]))
+            ort, kanton = swiss_location(roh_ort, "Zürich")
+            if not ort:
+                ort, kanton = "Zürich", "ZH"
+            url = (eintrag.get("links") or {}).get("directlink") or ""
+            if not url:
+                continue
+            job = make_job(
+                title=titel,
+                company="KPMG Schweiz",
+                location=ort,
+                workplace_type=normalize_workplace(roh_ort, titel, beschreibung[:1500]),
+                employment_type=normalize_percent(titel, beschreibung[:2000]),
+                tags=derive_tags(titel=titel, beschreibung=beschreibung, kanton=kanton),
+                summary=beschreibung,
+                source_url=url,
+                apply_url=url,
+                source_site="KPMG Schweiz",
+                posted_at=iso_date(eintrag.get("start_date")),
+            )
+            jobs.append(job)
+            log(f"  {job['title']} – {job['location']}")
+        except Exception as exc:
+            stats["fehler"] += 1
+            log(f"  Fehler bei KPMG-Eintrag: {type(exc).__name__}: {exc}")
     return jobs
 
 
@@ -1647,16 +2538,40 @@ ALL_SOURCES = [
     "amina",
     "cardano",
     "lisk",
+    "gnosis",
     "taurus",
     "cryptofinance",
     "swissquote",
+    "ethereum",
+    "ethereum-ashby",
     "bitcoin-suisse",
     "dfinity",
     "dialectic",
+    "copper",
+    "fireblocks",
+    "ripple",
+    "21shares",
+    "near",
     "safe",
     "swissborg",
+    "swissblock",
+    "wisdomtree",
+    "chainalysis",
+    "hedera",
     "web3foundation",
     "alephzero",
+    "anapaya",
+    "wyden",
+    "mathrix",
+    "chainsecurity",
+    "vontobel",
+    "juliusbaer",
+    "pwc-ch",
+    "postfinance",
+    "zkb",
+    "ey-ch",
+    "deloitte-ch",
+    "kpmg-ch",
     "obligate",
     "youhodler",
 ]
@@ -1703,7 +2618,7 @@ async def run_pipeline(headless: bool, quellen: set[str]) -> tuple[int, int, int
             if "sygnum" in quellen:
                 await run_source("Sygnum", scrape_sygnum(page, stats))
 
-            for key in ("amina", "cardano", "lisk"):
+            for key in ("amina", "cardano", "lisk", "gnosis"):
                 if key in quellen:
                     await run_source(
                         PERSONIO_SOURCES[key]["company"],
@@ -1719,26 +2634,72 @@ async def run_pipeline(headless: bool, quellen: set[str]) -> tuple[int, int, int
                         WORKABLE_SOURCES[key]["company"],
                         scrape_workable(key, stats),
                     )
+                    await asyncio.sleep(2.0)
 
-            if "swissquote" in quellen:
-                await run_source("Swissquote", scrape_smartrecruiters("swissquote", stats))
+            for key in ("swissquote", "ethereum"):
+                if key in quellen:
+                    await run_source(
+                        SMARTRECRUITERS_SOURCES[key]["company"],
+                        scrape_smartrecruiters(key, stats),
+                    )
 
             if "bitcoin-suisse" in quellen:
                 await run_source("Bitcoin Suisse", scrape_bitcoin_suisse(page, stats))
 
-            for key in ("dfinity", "dialectic"):
+            for key in ("dfinity", "dialectic", "copper", "fireblocks", "ripple", "21shares", "near"):
                 if key in quellen:
                     await run_source(
                         GREENHOUSE_SOURCES[key]["company"],
                         scrape_greenhouse(key, stats),
                     )
 
-            for key in ("safe", "swissborg"):
+            for key in ("safe", "swissborg", "swissblock", "wisdomtree"):
                 if key in quellen:
                     await run_source(
                         LEVER_SOURCES[key]["company"],
                         scrape_lever(key, stats),
                     )
+
+            for key in ("ethereum-ashby", "chainalysis", "hedera"):
+                if key in quellen:
+                    await run_source(
+                        ASHBY_SOURCES[key]["company"],
+                        scrape_ashby(key, stats),
+                    )
+
+            if "anapaya" in quellen:
+                await run_source("Anapaya Systems", scrape_bamboohr("anapaya", stats))
+
+            if "wyden" in quellen:
+                await run_source("Wyden", scrape_wyden(page, stats))
+
+            if "mathrix" in quellen:
+                await run_source("Mathrix", scrape_mathrix(stats))
+
+            if "chainsecurity" in quellen:
+                await run_source("ChainSecurity", scrape_chainsecurity(stats))
+
+            for key in ("vontobel", "juliusbaer", "pwc-ch"):
+                if key in quellen:
+                    await run_source(
+                        WORKDAY_SOURCES[key]["company"],
+                        scrape_workday(page, key, stats),
+                    )
+
+            if "postfinance" in quellen:
+                await run_source("PostFinance", scrape_postfinance(page, stats))
+
+            if "zkb" in quellen:
+                await run_source("Zürcher Kantonalbank", scrape_zkb(page, stats))
+
+            if "ey-ch" in quellen:
+                await run_source("EY Schweiz", scrape_ey_ch(stats))
+
+            if "deloitte-ch" in quellen:
+                await run_source("Deloitte Schweiz", scrape_deloitte_ch(stats))
+
+            if "kpmg-ch" in quellen:
+                await run_source("KPMG Schweiz", scrape_kpmg_ch(stats))
 
             if "obligate" in quellen:
                 await run_source("Obligate", scrape_obligate(page, stats))
@@ -1775,6 +2736,12 @@ def parse_args(argv=None):
         help="Nur eine Quelle scrapen (Default: all)",
     )
     parser.add_argument(
+        "--db",
+        type=Path,
+        default=db.DB_PATH,
+        help="Pfad zur SQLite-Datenbank (Default: data/jobs.db)",
+    )
+    parser.add_argument(
         "--no-pause", action="store_true", help="Am Ende nicht auf Enter warten (für Automatisierung)"
     )
     return parser.parse_args(argv)
@@ -1782,6 +2749,7 @@ def parse_args(argv=None):
 
 def main(argv=None) -> int:
     args = parse_args(argv)
+    db.DB_PATH = args.db.resolve()
     quellen = set(ALL_SOURCES) if args.source == "all" else {args.source}
 
     log("Starte Scraping-Pipeline.")
