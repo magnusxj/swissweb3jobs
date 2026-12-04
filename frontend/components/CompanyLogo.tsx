@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { companyLogoUrl } from "@/lib/company";
 
 /**
@@ -18,6 +18,36 @@ export function CompanyLogo({
 }) {
   const [failed, setFailed] = useState(false);
   const [isWide, setIsWide] = useState(false);
+  const imgRef = useRef<HTMLImageElement>(null);
+
+  const evaluateImage = useCallback(
+    (img: HTMLImageElement) => {
+      if (
+        domain &&
+        !domain.startsWith("/") &&
+        img.naturalWidth <= 16 &&
+        img.naturalHeight <= 16
+      ) {
+        setFailed(true);
+        return;
+      }
+      const maxDim = Math.max(img.naturalWidth, img.naturalHeight);
+      if (
+        maxDim > 0 &&
+        Math.abs(img.naturalWidth - img.naturalHeight) > maxDim * 0.15
+      ) {
+        setIsWide(true);
+      }
+    },
+    [domain],
+  );
+
+  useEffect(() => {
+    const img = imgRef.current;
+    if (img && img.complete && img.naturalWidth > 0) {
+      evaluateImage(img);
+    }
+  }, [evaluateImage]);
 
   const initials =
     company
@@ -37,6 +67,7 @@ export function CompanyLogo({
       {domain && !failed ? (
         // eslint-disable-next-line @next/next/no-img-element
         <img
+          ref={imgRef}
           src={companyLogoUrl(domain)}
           alt=""
           width={128}
@@ -48,17 +79,7 @@ export function CompanyLogo({
               ? "h-full w-full object-contain"
               : "h-full w-full object-cover"
           }
-          onLoad={(e) => {
-            const img = e.currentTarget;
-            if (!domain.startsWith("/") && img.naturalWidth <= 16 && img.naturalHeight <= 16) {
-              setFailed(true);
-              return;
-            }
-            const maxDim = Math.max(img.naturalWidth, img.naturalHeight);
-            if (maxDim > 0 && Math.abs(img.naturalWidth - img.naturalHeight) > maxDim * 0.15) {
-              setIsWide(true);
-            }
-          }}
+          onLoad={(e) => evaluateImage(e.currentTarget)}
           onError={() => setFailed(true)}
         />
       ) : (

@@ -14,13 +14,14 @@ type CompanyProfile = {
 
 const COMPANY_PROFILES: Record<string, CompanyProfile> = {
   dialectic: {
+    domain: "dialectic.ch",
     careersUrl: "https://dialectic.com/jobs",
-    noLogo: true,
+    localLogo: "/logos/dialectic.png",
   },
   "sygnum bank": {
     domain: "sygnum.com",
     careersUrl: "https://www.sygnum.com/careers-portal/",
-    localLogo: "/logos/sygnum.png",
+    localLogo: "/logos/sygnum.svg",
   },
   "amina bank": {
     domain: "aminagroup.com",
@@ -45,7 +46,7 @@ const COMPANY_PROFILES: Record<string, CompanyProfile> = {
     careersUrl: "https://dfinity.org/careers/",
   },
   "taurus sa": {
-    domain: "taurusgroup.ch",
+    domain: "taurushq.com",
     careersUrl: "https://www.taurusgroup.ch/en/careers",
     localLogo: "/logos/taurus.png",
   },
@@ -109,7 +110,7 @@ const COMPANY_PROFILES: Record<string, CompanyProfile> = {
   fireblocks: {
     domain: "fireblocks.com",
     careersUrl: "https://www.fireblocks.com/careers/",
-    localLogo: "/logos/fireblocks.png",
+    localLogo: "/logos/fireblocks.svg",
   },
   copper: {
     domain: "copper.co",
@@ -167,8 +168,9 @@ const COMPANY_PROFILES: Record<string, CompanyProfile> = {
     localLogo: "/logos/postfinance.png",
   },
   "ey schweiz": {
+    domain: "ey.com",
     careersUrl: "https://www.ey.com/en_ch/careers",
-    noLogo: true,
+    localLogo: "/logos/ey.svg",
   },
 };
 
