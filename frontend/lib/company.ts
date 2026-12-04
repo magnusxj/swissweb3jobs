@@ -3,11 +3,12 @@
  *
  * Die DB kennt keine Firmen-Domains. Deshalb pflegen wir bekannte Arbeitgeber
  * hier und leiten für alles andere eine Domain aus der Bewerbungs-URL ab –
- * ausser die URL gehört zu einem ATS/Jobboard, dann gibt es kein Logo-Bild.
+ * ausser die URL gehört zu einem ATS/Jobboard, dann gibt es das Monogramm-Badge.
  */
 type CompanyProfile = {
   domain?: string;
   careersUrl?: string;
+  localLogo?: string;
 };
 
 const COMPANY_PROFILES: Record<string, CompanyProfile> = {
@@ -18,14 +19,17 @@ const COMPANY_PROFILES: Record<string, CompanyProfile> = {
   "sygnum bank": {
     domain: "sygnum.com",
     careersUrl: "https://www.sygnum.com/careers-portal/",
+    localLogo: "/logos/sygnum.png",
   },
   "amina bank": {
     domain: "aminagroup.com",
     careersUrl: "https://www.aminagroup.com/careers/",
+    localLogo: "/logos/amina.png",
   },
   "bitcoin suisse": {
     domain: "bitcoinsuisse.com",
     careersUrl: "https://www.bitcoinsuisse.com/careers",
+    localLogo: "/logos/bitcoinsuisse.png",
   },
   "web3 foundation": {
     domain: "web3.foundation",
@@ -42,6 +46,7 @@ const COMPANY_PROFILES: Record<string, CompanyProfile> = {
   "taurus sa": {
     domain: "taurusgroup.ch",
     careersUrl: "https://www.taurusgroup.ch/en/careers",
+    localLogo: "/logos/taurus.png",
   },
   safe: {
     domain: "safe.global",
@@ -66,18 +71,84 @@ const COMPANY_PROFILES: Record<string, CompanyProfile> = {
   youhodler: {
     domain: "youhodler.com",
     careersUrl: "https://www.youhodler.com/careers",
+    localLogo: "/logos/youhodler.png",
   },
   lisk: {
     domain: "lisk.com",
     careersUrl: "https://lisk.com/careers",
   },
   swissquote: {
-    domain: "swissquote.com",
+    domain: "swissquote.ch",
     careersUrl: "https://www.swissquote.com/en-ch/career",
   },
   "cardano foundation": {
     domain: "cardanofoundation.org",
     careersUrl: "https://cardanofoundation.org/en/careers/",
+    localLogo: "/logos/cardano.png",
+  },
+  wyden: {
+    domain: "wyden.io",
+    careersUrl: "https://www.wyden.io/careers",
+  },
+  mathrix: {
+    domain: "mathrix.com",
+    careersUrl: "https://mathrix.com/careers",
+  },
+  "ethereum foundation": {
+    domain: "ethereum.org",
+    careersUrl: "https://ethereum.org/en/community/get-involved/",
+  },
+  fireblocks: {
+    domain: "fireblocks.com",
+    careersUrl: "https://www.fireblocks.com/careers/",
+  },
+  copper: {
+    domain: "copper.co",
+    careersUrl: "https://copper.co/careers",
+  },
+  ripple: {
+    domain: "ripple.com",
+    careersUrl: "https://ripple.com/careers/",
+  },
+  swissblock: {
+    domain: "swissblock.net",
+    careersUrl: "https://www.swissblock.net/careers",
+  },
+  chainsecurity: {
+    domain: "chainsecurity.com",
+    careersUrl: "https://www.chainsecurity.com/careers",
+  },
+  "anapaya systems": {
+    domain: "anapaya.net",
+    careersUrl: "https://www.anapaya.net/careers",
+  },
+  anapaya: {
+    domain: "anapaya.net",
+    careersUrl: "https://www.anapaya.net/careers",
+  },
+  vontobel: {
+    domain: "vontobel.com",
+    careersUrl: "https://www.vontobel.com/en-ch/about-vontobel/careers/",
+  },
+  "julius bär": {
+    domain: "juliusbaer.com",
+    careersUrl: "https://www.juliusbaer.com/en/careers/",
+  },
+  "julius baer": {
+    domain: "juliusbaer.com",
+    careersUrl: "https://www.juliusbaer.com/en/careers/",
+  },
+  "pwc schweiz": {
+    domain: "pwc.ch",
+    careersUrl: "https://www.pwc.ch/en/careers.html",
+  },
+  postfinance: {
+    domain: "postfinance.ch",
+    careersUrl: "https://www.postfinance.ch/en/about-us/jobs-careers.html",
+  },
+  "ey schweiz": {
+    domain: "ey.com",
+    careersUrl: "https://www.ey.com/en_ch/careers",
   },
 };
 
@@ -98,6 +169,10 @@ const JOB_BOARD_HOSTS = [
   "smartrecruiters.com",
   "workable.com",
   "breezy.hr",
+  "ashbyhq.com",
+  "rippling.com",
+  "bamboohr.com",
+  "icims.com",
   "swissdevjobs.ch",
   "linkedin.com",
   "indeed.com",
@@ -133,6 +208,7 @@ export function companyDomain(
   options?: { sourceUrl?: string | null; sourceSite?: string | null },
 ): string | null {
   const profile = COMPANY_PROFILES[profileKey(company)];
+  if (profile?.localLogo) return profile.localLogo;
   if (profile?.domain) return profile.domain;
 
   const fromApply = domainFromUrl(applyUrl);
@@ -150,7 +226,10 @@ export function companyCareersUrl(company: string): string | null {
   return COMPANY_PROFILES[profileKey(company)]?.careersUrl ?? null;
 }
 
-/** Favicon-Logo-URL fuer eine bekannte Firmen-Domain. */
-export function companyLogoUrl(domain: string): string {
-  return `https://www.google.com/s2/favicons?domain=${encodeURIComponent(domain)}&sz=128`;
+/** Logo-URL: lokales Asset aus /logos/ oder Google S2 Favicon (sz=128). */
+export function companyLogoUrl(domainOrPath: string): string {
+  if (domainOrPath.startsWith("/")) {
+    return domainOrPath;
+  }
+  return `https://www.google.com/s2/favicons?domain=${encodeURIComponent(domainOrPath)}&sz=128`;
 }
