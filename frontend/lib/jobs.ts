@@ -18,6 +18,10 @@ export type Job = {
   is_featured: number;
   posted_at: string | null;
   created_at: string;
+  salary?: string | null;
+  salary_min?: number | null;
+  salary_max?: number | null;
+  salary_currency?: string | null;
 };
 
 export type LocationFilter = "zuerich" | "zug" | "geneva" | "remote";

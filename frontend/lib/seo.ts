@@ -114,39 +114,41 @@ type Geo = {
   locality: string;
   country: string;
   region?: string;
+  postalCode?: string;
+  streetAddress?: string;
 };
 
 const CH_CITIES: Record<string, Geo> = {
-  zürich: { locality: "Zurich", country: "CH", region: "ZH" },
-  zurich: { locality: "Zurich", country: "CH", region: "ZH" },
-  zuerich: { locality: "Zurich", country: "CH", region: "ZH" },
-  zug: { locality: "Zug", country: "CH", region: "ZG" },
-  baar: { locality: "Baar", country: "CH", region: "ZG" },
-  cham: { locality: "Cham", country: "CH", region: "ZG" },
-  steinhausen: { locality: "Steinhausen", country: "CH", region: "ZG" },
-  luzern: { locality: "Lucerne", country: "CH", region: "LU" },
-  bern: { locality: "Bern", country: "CH", region: "BE" },
-  basel: { locality: "Basel", country: "CH", region: "BS" },
-  "basel-landschaft": { locality: "Basel", country: "CH", region: "BL" },
-  genf: { locality: "Geneva", country: "CH", region: "GE" },
-  geneve: { locality: "Geneva", country: "CH", region: "GE" },
-  "genève": { locality: "Geneva", country: "CH", region: "GE" },
-  lausanne: { locality: "Lausanne", country: "CH", region: "VD" },
-  vaud: { locality: "Lausanne", country: "CH", region: "VD" },
-  winterthur: { locality: "Winterthur", country: "CH", region: "ZH" },
-  gland: { locality: "Gland", country: "CH", region: "VD" },
-  nyon: { locality: "Nyon", country: "CH", region: "VD" },
-  st: { locality: "St. Gallen", country: "CH", region: "SG" },
-  "st-gallen": { locality: "St. Gallen", country: "CH", region: "SG" },
-  "st. gallen": { locality: "St. Gallen", country: "CH", region: "SG" },
-  lugano: { locality: "Lugano", country: "CH", region: "TI" },
-  ticino: { locality: "Lugano", country: "CH", region: "TI" },
-  fribourg: { locality: "Fribourg", country: "CH", region: "FR" },
-  neuchatel: { locality: "Neuchâtel", country: "CH", region: "NE" },
-  "neuchâtel": { locality: "Neuchâtel", country: "CH", region: "NE" },
-  schwyz: { locality: "Schwyz", country: "CH", region: "SZ" },
-  aargau: { locality: "Aarau", country: "CH", region: "AG" },
-  aarau: { locality: "Aarau", country: "CH", region: "AG" },
+  zürich: { locality: "Zurich", country: "CH", region: "ZH", postalCode: "8001" },
+  zurich: { locality: "Zurich", country: "CH", region: "ZH", postalCode: "8001" },
+  zuerich: { locality: "Zurich", country: "CH", region: "ZH", postalCode: "8001" },
+  zug: { locality: "Zug", country: "CH", region: "ZG", postalCode: "6300", streetAddress: "Crypto Valley" },
+  baar: { locality: "Baar", country: "CH", region: "ZG", postalCode: "6340", streetAddress: "Crypto Valley" },
+  cham: { locality: "Cham", country: "CH", region: "ZG", postalCode: "6330", streetAddress: "Crypto Valley" },
+  steinhausen: { locality: "Steinhausen", country: "CH", region: "ZG", postalCode: "6312", streetAddress: "Crypto Valley" },
+  luzern: { locality: "Lucerne", country: "CH", region: "LU", postalCode: "6003" },
+  bern: { locality: "Bern", country: "CH", region: "BE", postalCode: "3011" },
+  basel: { locality: "Basel", country: "CH", region: "BS", postalCode: "4051" },
+  "basel-landschaft": { locality: "Basel", country: "CH", region: "BL", postalCode: "4051" },
+  genf: { locality: "Geneva", country: "CH", region: "GE", postalCode: "1204" },
+  geneve: { locality: "Geneva", country: "CH", region: "GE", postalCode: "1204" },
+  "genève": { locality: "Geneva", country: "CH", region: "GE", postalCode: "1204" },
+  lausanne: { locality: "Lausanne", country: "CH", region: "VD", postalCode: "1003" },
+  vaud: { locality: "Lausanne", country: "CH", region: "VD", postalCode: "1003" },
+  winterthur: { locality: "Winterthur", country: "CH", region: "ZH", postalCode: "8400" },
+  gland: { locality: "Gland", country: "CH", region: "VD", postalCode: "1196" },
+  nyon: { locality: "Nyon", country: "CH", region: "VD", postalCode: "1260" },
+  st: { locality: "St. Gallen", country: "CH", region: "SG", postalCode: "9000" },
+  "st-gallen": { locality: "St. Gallen", country: "CH", region: "SG", postalCode: "9000" },
+  "st. gallen": { locality: "St. Gallen", country: "CH", region: "SG", postalCode: "9000" },
+  lugano: { locality: "Lugano", country: "CH", region: "TI", postalCode: "6900" },
+  ticino: { locality: "Lugano", country: "CH", region: "TI", postalCode: "6900" },
+  fribourg: { locality: "Fribourg", country: "CH", region: "FR", postalCode: "1700" },
+  neuchatel: { locality: "Neuchâtel", country: "CH", region: "NE", postalCode: "2000" },
+  "neuchâtel": { locality: "Neuchâtel", country: "CH", region: "NE", postalCode: "2000" },
+  schwyz: { locality: "Schwyz", country: "CH", region: "SZ", postalCode: "6430" },
+  aargau: { locality: "Aarau", country: "CH", region: "AG", postalCode: "5000" },
+  aarau: { locality: "Aarau", country: "CH", region: "AG", postalCode: "5000" },
 };
 
 const FOREIGN_CITIES: Record<string, Geo> = {
@@ -390,6 +392,10 @@ export function buildJobPosting(job: Job): JobPostingJsonLd {
     addressCountry: geo.country,
   };
   if (geo.region) address.addressRegion = geo.region;
+  if (geo.country === "CH") {
+    address.postalCode = geo.postalCode ?? "6300";
+    address.streetAddress = geo.streetAddress ?? (geo.locality || "Crypto Valley");
+  }
 
   const domain = companyDomain(job.company, job.apply_url, {
     sourceUrl: job.source_url,
@@ -437,8 +443,74 @@ export function buildJobPosting(job: Job): JobPostingJsonLd {
     };
   }
 
+  const baseSalary = buildBaseSalary(job);
+  if (baseSalary) {
+    data.baseSalary = baseSalary;
+  }
+
   // Hybrid bleibt bewusst On-site mit Bürostandort – so verlangt es Google.
   return data;
+}
+
+function buildBaseSalary(job: Job): Record<string, unknown> | null {
+  const currency = job.salary_currency?.trim().toUpperCase() || "CHF";
+
+  if (
+    typeof job.salary_min === "number" &&
+    Number.isFinite(job.salary_min) &&
+    job.salary_min > 0
+  ) {
+    const hasMax =
+      typeof job.salary_max === "number" &&
+      Number.isFinite(job.salary_max) &&
+      job.salary_max >= job.salary_min;
+
+    return {
+      "@type": "MonetaryAmount",
+      currency,
+      value: hasMax
+        ? {
+            "@type": "QuantitativeValue",
+            minValue: job.salary_min,
+            maxValue: job.salary_max,
+            unitText: "YEAR",
+          }
+        : {
+            "@type": "QuantitativeValue",
+            value: job.salary_min,
+            unitText: "YEAR",
+          },
+    };
+  }
+
+  const raw = job.salary?.trim();
+  if (!raw) return null;
+
+  const detectedCurrency = /\b(EUR|USD|CHF)\b/i.exec(raw)?.[1]?.toUpperCase() ?? currency;
+  const nums = Array.from(raw.matchAll(/\d[\d'’.,\s]*\d|\d+/g))
+    .map((m) => Number(m[0].replace(/['’.,\s]/g, "")))
+    .filter((n) => Number.isFinite(n) && n >= 1000);
+
+  if (nums.length === 0) return null;
+  const minValue = nums[0];
+  const maxValue = nums.length > 1 && nums[1] >= minValue ? nums[1] : undefined;
+
+  return {
+    "@type": "MonetaryAmount",
+    currency: detectedCurrency,
+    value: maxValue
+      ? {
+          "@type": "QuantitativeValue",
+          minValue,
+          maxValue,
+          unitText: "YEAR",
+        }
+      : {
+          "@type": "QuantitativeValue",
+          value: minValue,
+          unitText: "YEAR",
+        },
+  };
 }
 
 /** JSON-LD sicher in ein <script> einbetten. */

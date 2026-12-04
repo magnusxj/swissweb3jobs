@@ -72,6 +72,12 @@ export default function DatenschutzPage() {
           third-party tracking or advertising services are integrated. No cookies
           of our own are required to operate the site.
         </p>
+        <p>
+          For anonymous reach and performance measurement, clicks on external
+          application links (including UTM parameters) are recorded without
+          cookies, without storing IP addresses, and without creating personal
+          user profiles.
+        </p>
       </LegalSection>
 
       <LegalSection title="Applications and external links">
