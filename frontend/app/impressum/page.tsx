@@ -13,7 +13,16 @@ export const metadata: Metadata = {
   alternates: { canonical: "/impressum" },
 };
 
-export default function ImpressumPage() {
+async function getLastUpdated() {
+  "use cache";
+  return new Date().toLocaleDateString("en-US", {
+    month: "long",
+    year: "numeric",
+  });
+}
+
+export default async function ImpressumPage() {
+  const lastUpdated = await getLastUpdated();
   return (
     <LegalPage
       title="Imprint"
@@ -101,7 +110,7 @@ export default function ImpressumPage() {
       </LegalSection>
 
       <LegalSection title="Last updated">
-        <p>October 2026</p>
+        <p>{lastUpdated}</p>
       </LegalSection>
     </LegalPage>
   );

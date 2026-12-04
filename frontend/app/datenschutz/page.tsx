@@ -13,7 +13,16 @@ export const metadata: Metadata = {
   alternates: { canonical: "/datenschutz" },
 };
 
-export default function DatenschutzPage() {
+async function getLastUpdated() {
+  "use cache";
+  return new Date().toLocaleDateString("en-US", {
+    month: "long",
+    year: "numeric",
+  });
+}
+
+export default async function DatenschutzPage() {
+  const lastUpdated = await getLastUpdated();
   return (
     <LegalPage
       title="Privacy Policy"
@@ -152,7 +161,7 @@ export default function DatenschutzPage() {
           This privacy policy may be amended if the website or the legal framework
           changes. The version published on this page applies.
         </p>
-        <p>Last updated: October 2026</p>
+        <p>Last updated: {lastUpdated}</p>
       </LegalSection>
     </LegalPage>
   );
