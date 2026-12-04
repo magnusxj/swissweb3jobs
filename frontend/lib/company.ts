@@ -1,9 +1,9 @@
 /**
  * Firmen-Metadaten für Logo, Website und Karriereseite.
  *
- * Die DB kennt keine Firmen-Domains. Deshalb pflegen wir bekannte Arbeitgeber
- * hier und leiten für alles andere eine Domain aus der Bewerbungs-URL ab –
- * ausser die URL gehört zu einem ATS/Jobboard, dann gibt es das Monogramm-Badge.
+ * Alle aktiven Arbeitgeber nutzen bevorzugt lokale High-Res-Assets aus
+ * `public/logos/`. Für unbekannte Firmen wird eine Domain aus der
+ * Bewerbungs-URL abgeleitet (ausser bei ATS/Jobboards -> Monogramm-Badge).
  */
 type CompanyProfile = {
   domain?: string;
@@ -15,6 +15,7 @@ const COMPANY_PROFILES: Record<string, CompanyProfile> = {
   dialectic: {
     domain: "dialectic.com",
     careersUrl: "https://dialectic.com/jobs",
+    localLogo: "/logos/dialectic.png",
   },
   "sygnum bank": {
     domain: "sygnum.com",
@@ -63,10 +64,12 @@ const COMPANY_PROFILES: Record<string, CompanyProfile> = {
   "crypto finance ag": {
     domain: "cryptofinance.com",
     careersUrl: "https://www.cryptofinance.com/careers",
+    localLogo: "/logos/cryptofinance.png",
   },
   swissborg: {
     domain: "swissborg.com",
     careersUrl: "https://swissborg.com/careers",
+    localLogo: "/logos/swissborg.png",
   },
   youhodler: {
     domain: "youhodler.com",
@@ -76,10 +79,12 @@ const COMPANY_PROFILES: Record<string, CompanyProfile> = {
   lisk: {
     domain: "lisk.com",
     careersUrl: "https://lisk.com/careers",
+    localLogo: "/logos/lisk.png",
   },
   swissquote: {
     domain: "swissquote.ch",
     careersUrl: "https://www.swissquote.com/en-ch/career",
+    localLogo: "/logos/swissquote.png",
   },
   "cardano foundation": {
     domain: "cardanofoundation.org",
@@ -89,66 +94,82 @@ const COMPANY_PROFILES: Record<string, CompanyProfile> = {
   wyden: {
     domain: "wyden.io",
     careersUrl: "https://www.wyden.io/careers",
+    localLogo: "/logos/wyden.png",
   },
   mathrix: {
     domain: "mathrix.com",
     careersUrl: "https://mathrix.com/careers",
+    localLogo: "/logos/mathrix.png",
   },
   "ethereum foundation": {
     domain: "ethereum.org",
     careersUrl: "https://ethereum.org/en/community/get-involved/",
+    localLogo: "/logos/ethereum.png",
   },
   fireblocks: {
     domain: "fireblocks.com",
     careersUrl: "https://www.fireblocks.com/careers/",
+    localLogo: "/logos/fireblocks.png",
   },
   copper: {
     domain: "copper.co",
     careersUrl: "https://copper.co/careers",
+    localLogo: "/logos/copper.png",
   },
   ripple: {
     domain: "ripple.com",
     careersUrl: "https://ripple.com/careers/",
+    localLogo: "/logos/ripple.ico",
   },
   swissblock: {
     domain: "swissblock.net",
     careersUrl: "https://www.swissblock.net/careers",
+    localLogo: "/logos/swissblock.png",
   },
   chainsecurity: {
     domain: "chainsecurity.com",
     careersUrl: "https://www.chainsecurity.com/careers",
+    localLogo: "/logos/chainsecurity.png",
   },
   "anapaya systems": {
     domain: "anapaya.net",
     careersUrl: "https://www.anapaya.net/careers",
+    localLogo: "/logos/anapaya.png",
   },
   anapaya: {
     domain: "anapaya.net",
     careersUrl: "https://www.anapaya.net/careers",
+    localLogo: "/logos/anapaya.png",
   },
   vontobel: {
     domain: "vontobel.com",
     careersUrl: "https://www.vontobel.com/en-ch/about-vontobel/careers/",
+    localLogo: "/logos/vontobel.png",
   },
   "julius bär": {
     domain: "juliusbaer.com",
     careersUrl: "https://www.juliusbaer.com/en/careers/",
+    localLogo: "/logos/juliusbaer.png",
   },
   "julius baer": {
     domain: "juliusbaer.com",
     careersUrl: "https://www.juliusbaer.com/en/careers/",
+    localLogo: "/logos/juliusbaer.png",
   },
   "pwc schweiz": {
     domain: "pwc.ch",
     careersUrl: "https://www.pwc.ch/en/careers.html",
+    localLogo: "/logos/pwc.png",
   },
   postfinance: {
     domain: "postfinance.ch",
     careersUrl: "https://www.postfinance.ch/en/about-us/jobs-careers.html",
+    localLogo: "/logos/postfinance.png",
   },
   "ey schweiz": {
     domain: "ey.com",
     careersUrl: "https://www.ey.com/en_ch/careers",
+    localLogo: "/logos/ey.ico",
   },
 };
 
@@ -201,7 +222,7 @@ function domainFromUrl(url: string | null | undefined): string | null {
   }
 }
 
-/** Domain für den Logo-Favicon-Abruf – null bedeutet Initials-Badge. */
+/** Lokaler Logo-Pfad oder Domain für den Favicon-Abruf – null bedeutet Monogramm-Badge. */
 export function companyDomain(
   company: string,
   applyUrl?: string | null,
@@ -226,10 +247,10 @@ export function companyCareersUrl(company: string): string | null {
   return COMPANY_PROFILES[profileKey(company)]?.careersUrl ?? null;
 }
 
-/** Logo-URL: lokales Asset aus /logos/ oder Google S2 Favicon (sz=128). */
-export function companyLogoUrl(domainOrPath: string): string {
-  if (domainOrPath.startsWith("/")) {
-    return domainOrPath;
+/** Logo-URL: lokales Asset aus /logos/, direkte Bild-URL oder Google S2 Favicon (sz=128). */
+export function companyLogoUrl(domainOrUrl: string): string {
+  if (domainOrUrl.startsWith("/") || domainOrUrl.startsWith("http://") || domainOrUrl.startsWith("https://")) {
+    return domainOrUrl;
   }
-  return `https://www.google.com/s2/favicons?domain=${encodeURIComponent(domainOrPath)}&sz=128`;
+  return `https://www.google.com/s2/favicons?domain=${encodeURIComponent(domainOrUrl)}&sz=128`;
 }
