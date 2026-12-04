@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" role="img" aria-label="Dialectic">
+  <rect width="128" height="128" rx="20" fill="#0F172A"/>
+  <path d="M36 30h26c20 0 34 14 34 34s-14 34-34 34H36V30zm16 14v40h10c11 0 18-8 18-20s-7-20-18-20H52z" fill="#FFFFFF"/>
+  <circle cx="64" cy="64" r="6" fill="#38BDF8"/>
+</svg>

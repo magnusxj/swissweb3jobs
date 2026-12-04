@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" role="img" aria-label="Sygnum Bank">
+  <rect width="128" height="128" rx="20" fill="#0B132B"/>
+  <path d="M64 22l36 21v42L64 106 28 85V43l36-21zm0 16L42 51v26l22 13 22-13V51L64 38z" fill="#FFFFFF"/>
+  <polygon points="64,48 76,55 76,73 64,80 52,73 52,55" fill="#E04F38"/>
+</svg>

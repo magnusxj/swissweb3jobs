@@ -15,12 +15,12 @@ const COMPANY_PROFILES: Record<string, CompanyProfile> = {
   dialectic: {
     domain: "dialectic.com",
     careersUrl: "https://dialectic.com/jobs",
-    localLogo: "/logos/dialectic.png",
+    localLogo: "/logos/dialectic.svg",
   },
   "sygnum bank": {
     domain: "sygnum.com",
     careersUrl: "https://www.sygnum.com/careers-portal/",
-    localLogo: "/logos/sygnum.png",
+    localLogo: "/logos/sygnum.svg",
   },
   "amina bank": {
     domain: "aminagroup.com",
@@ -47,7 +47,7 @@ const COMPANY_PROFILES: Record<string, CompanyProfile> = {
   "taurus sa": {
     domain: "taurusgroup.ch",
     careersUrl: "https://www.taurusgroup.ch/en/careers",
-    localLogo: "/logos/taurus.png",
+    localLogo: "/logos/taurus.svg",
   },
   safe: {
     domain: "safe.global",
@@ -89,7 +89,7 @@ const COMPANY_PROFILES: Record<string, CompanyProfile> = {
   "cardano foundation": {
     domain: "cardanofoundation.org",
     careersUrl: "https://cardanofoundation.org/en/careers/",
-    localLogo: "/logos/cardano.png",
+    localLogo: "/logos/cardano.svg",
   },
   wyden: {
     domain: "wyden.io",
@@ -119,7 +119,7 @@ const COMPANY_PROFILES: Record<string, CompanyProfile> = {
   ripple: {
     domain: "ripple.com",
     careersUrl: "https://ripple.com/careers/",
-    localLogo: "/logos/ripple.ico",
+    localLogo: "/logos/ripple.svg",
   },
   swissblock: {
     domain: "swissblock.net",
@@ -169,7 +169,7 @@ const COMPANY_PROFILES: Record<string, CompanyProfile> = {
   "ey schweiz": {
     domain: "ey.com",
     careersUrl: "https://www.ey.com/en_ch/careers",
-    localLogo: "/logos/ey.ico",
+    localLogo: "/logos/ey.svg",
   },
 };
 
