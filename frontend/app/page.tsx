@@ -7,20 +7,63 @@ import { FilterBar } from "@/components/FilterBar";
 import { Footer } from "@/components/Footer";
 import { Hero } from "@/components/Hero";
 import { PostJobButton } from "@/components/PostJobButton";
-import { getActiveJobs, getJobs, parseFilters } from "@/lib/jobs";
+import { companyDomain, companyLogoUrl } from "@/lib/company";
+import { getJobs, parseFilters } from "@/lib/jobs";
 
 
+
+const PRIORITY_PARTNERS = [
+  "Sygnum Bank",
+  "AMINA Bank",
+  "Bitcoin Suisse",
+  "Taurus SA",
+  "Swissquote",
+  "Ethereum Foundation",
+  "Fireblocks",
+  "Copper",
+  "Ripple",
+  "Wyden",
+  "ChainSecurity",
+  "Vontobel",
+  "Julius Bär",
+  "PostFinance",
+  "SwissBorg",
+  "Crypto Finance AG",
+  "Cardano Foundation",
+];
 
 export default function Page({ searchParams }: PageProps<"/">) {
-  const activeJobs = getActiveJobs();
+  const activeJobs = getJobs({ ort: null, workplace: null, q: "" });
   const jobCount = activeJobs.length;
-  const teamCount = new Set(activeJobs.map((job) => job.company)).size;
+
+  const partnerMap = new Map<string, { name: string; img: string | null }>();
+  for (const job of activeJobs) {
+    if (partnerMap.has(job.company)) continue;
+    const domain = companyDomain(job.company, job.apply_url, {
+      sourceUrl: job.source_url,
+      sourceSite: job.source_site,
+    });
+    partnerMap.set(job.company, {
+      name: job.company,
+      img: domain ? companyLogoUrl(domain) : null,
+    });
+  }
+
+  const partners = Array.from(partnerMap.values()).sort((a, b) => {
+    const ia = PRIORITY_PARTNERS.indexOf(a.name);
+    const ib = PRIORITY_PARTNERS.indexOf(b.name);
+    if (ia !== -1 && ib !== -1) return ia - ib;
+    if (ia !== -1) return -1;
+    if (ib !== -1) return 1;
+    return a.name.localeCompare(b.name, "en", { sensitivity: "base" });
+  });
+  const teamCount = partners.length;
 
   return (
     <div className="flex min-h-dvh flex-col bg-slate-50 text-slate-900">
       <Navbar />
 
-      <Hero jobCount={jobCount} teamCount={teamCount} />
+      <Hero jobCount={jobCount} teamCount={teamCount} partners={partners} />
 
       <main className="flex-1">
         <section

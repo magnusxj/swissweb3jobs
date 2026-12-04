@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 
 const LOCATION_PILLS = [
   { label: "Zug", href: "/?ort=zug" },
@@ -10,14 +10,53 @@ const LOCATION_PILLS = [
   { label: "Remote CH", href: "/?ort=remote" },
 ];
 
-const PARTNERS = [
-  { name: "Sygnum", img: "/logos/sygnum.png" },
-  { name: "AMINA", img: "/logos/amina.png" },
-  { name: "Bitcoin Suisse", img: "/logos/bitcoinsuisse.png" },
-  { name: "Taurus", img: "/logos/taurus.png" },
-  { name: "YouHodler", img: "/logos/youhodler.png" },
-  { name: "Cardano", img: "/logos/cardano.png" },
-];
+export type HeroPartner = {
+  name: string;
+  img: string | null;
+};
+
+function PartnerBadge({ partner }: { partner: HeroPartner }) {
+  const [failed, setFailed] = useState(false);
+
+  const initials =
+    partner.name
+      .split(/\s+/)
+      .filter(Boolean)
+      .slice(0, 2)
+      .map((part) => part[0]?.toUpperCase() ?? "")
+      .join("") || "?";
+
+  if (!partner.img || failed) {
+    return (
+      <span
+        aria-hidden="true"
+        className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-[#231b42] text-[10px] font-bold tracking-wider text-white"
+      >
+        {initials}
+      </span>
+    );
+  }
+
+  return (
+    // eslint-disable-next-line @next/next/no-img-element
+    <img
+      src={partner.img}
+      alt=""
+      width={28}
+      height={28}
+      loading="lazy"
+      decoding="async"
+      className="h-7 w-7 shrink-0 rounded-sm object-contain"
+      onLoad={(e) => {
+        const img = e.currentTarget;
+        if (!partner.img?.startsWith("/") && img.naturalWidth <= 16 && img.naturalHeight <= 16) {
+          setFailed(true);
+        }
+      }}
+      onError={() => setFailed(true)}
+    />
+  );
+}
 
 /**
  * Fullscreen-Hero der Startseite: bewusst flächig und ohne Muster.
@@ -26,10 +65,13 @@ const PARTNERS = [
 export function Hero({
   jobCount,
   teamCount,
+  partners,
 }: {
   jobCount: number;
   teamCount: number;
+  partners: HeroPartner[];
 }) {
+  const repeatCount = Math.max(2, Math.ceil(24 / Math.max(1, partners.length)));
   const inputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
@@ -134,11 +176,11 @@ export function Hero({
         <div className="flex w-max animate-marquee">
           {[0, 1].map((track) => (
             <div key={track} className="flex items-center gap-12 pr-12 shrink-0" aria-hidden={track === 1}>
-              {Array.from({ length: 6 })
-                .flatMap(() => PARTNERS)
+              {Array.from({ length: repeatCount })
+                .flatMap(() => partners)
                 .map((partner, i) => (
-                  <div key={`${track}-${partner.name}-${i}`} className="flex items-center gap-2 shrink-0">
-                    <img src={partner.img} alt="" className="h-7 w-7 rounded-sm object-contain" />
+                  <div key={`${track}-${partner.name}-${i}`} className="flex items-center gap-2.5 shrink-0">
+                    <PartnerBadge partner={partner} />
                     <span className="text-base font-semibold whitespace-nowrap text-slate-800">{partner.name}</span>
                   </div>
                 ))}
