@@ -9,18 +9,18 @@ type CompanyProfile = {
   domain?: string;
   careersUrl?: string;
   localLogo?: string;
+  noLogo?: boolean;
 };
 
 const COMPANY_PROFILES: Record<string, CompanyProfile> = {
   dialectic: {
-    domain: "dialectic.com",
     careersUrl: "https://dialectic.com/jobs",
-    localLogo: "/logos/dialectic.svg",
+    noLogo: true,
   },
   "sygnum bank": {
     domain: "sygnum.com",
     careersUrl: "https://www.sygnum.com/careers-portal/",
-    localLogo: "/logos/sygnum.svg",
+    localLogo: "/logos/sygnum.png",
   },
   "amina bank": {
     domain: "aminagroup.com",
@@ -47,7 +47,7 @@ const COMPANY_PROFILES: Record<string, CompanyProfile> = {
   "taurus sa": {
     domain: "taurusgroup.ch",
     careersUrl: "https://www.taurusgroup.ch/en/careers",
-    localLogo: "/logos/taurus.svg",
+    localLogo: "/logos/taurus.png",
   },
   safe: {
     domain: "safe.global",
@@ -144,7 +144,7 @@ const COMPANY_PROFILES: Record<string, CompanyProfile> = {
   vontobel: {
     domain: "vontobel.com",
     careersUrl: "https://www.vontobel.com/en-ch/about-vontobel/careers/",
-    localLogo: "/logos/vontobel.png",
+    localLogo: "/logos/vontobel.svg",
   },
   "julius bär": {
     domain: "juliusbaer.com",
@@ -167,9 +167,8 @@ const COMPANY_PROFILES: Record<string, CompanyProfile> = {
     localLogo: "/logos/postfinance.png",
   },
   "ey schweiz": {
-    domain: "ey.com",
     careersUrl: "https://www.ey.com/en_ch/careers",
-    localLogo: "/logos/ey.svg",
+    noLogo: true,
   },
 };
 
@@ -229,6 +228,7 @@ export function companyDomain(
   options?: { sourceUrl?: string | null; sourceSite?: string | null },
 ): string | null {
   const profile = COMPANY_PROFILES[profileKey(company)];
+  if (profile?.noLogo) return null;
   if (profile?.localLogo) return profile.localLogo;
   if (profile?.domain) return profile.domain;
 

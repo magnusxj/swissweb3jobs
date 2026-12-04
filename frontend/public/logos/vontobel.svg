@@ -1,0 +1,15 @@
+<svg width="1024" height="1024" viewBox="0 0 1024 1024" fill="none" xmlns="http://www.w3.org/2000/svg">
+	<style>
+	@media (prefers-color-scheme: dark) {
+		.layout { fill: #373A36; }
+	}
+	</style>
+	<rect class="layout" x="640" y="640" width="256" height="256" fill="white"/>
+	<rect x="384" y="640" width="256" height="256" fill="#78D2E5"/>
+	<rect x="640" y="384" width="256" height="256" fill="#FB6F90"/>
+	<rect x="384" y="384" width="256" height="256" fill="#FB6F90"/>
+	<rect x="128" y="384" width="256" height="512" fill="#78D2E5"/>
+	<rect x="640" y="128" width="256" height="256" fill="#FB6F90"/>
+	<rect x="384" y="128" width="256" height="256" fill="#FB6F90"/>
+	<rect class="layout" x="128" y="128" width="256" height="256" fill="white"/>
+</svg>
