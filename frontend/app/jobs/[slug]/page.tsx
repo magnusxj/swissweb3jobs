@@ -101,37 +101,40 @@ export default async function JobPage({ params }: PageProps<"/jobs/[slug]">) {
     <div className="flex min-h-dvh flex-col bg-slate-50 text-slate-900">
       {!archived && <JobPostingJsonLd job={job} />}
 
-      <header className="sticky top-0 z-40 border-b border-white/10 bg-[#1E1633]">
-        <div className="mx-auto flex w-full max-w-5xl items-center justify-between gap-3 px-4 py-2.5">
+      <header className="sticky top-0 z-40 border-b border-slate-200 bg-white/90 backdrop-blur supports-[backdrop-filter]:bg-white/75">
+        <div className="mx-auto flex w-full max-w-5xl items-center justify-between gap-4 px-4 py-2.5">
           <div className="flex min-w-0 items-center gap-4">
             <Link
               href="/"
-              className="inline-flex min-h-11 items-center gap-1.5 text-sm font-medium text-slate-200 transition-colors hover:text-[#FFA500]"
+              aria-label="Swiss Web3 Jobs home"
+              className="inline-flex min-h-11 items-center gap-2 rounded-md text-sm font-bold tracking-tight text-[#1E1633] transition-opacity hover:opacity-80 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1E1633]"
+            >
+              <svg
+                aria-hidden="true"
+                xmlns="http://www.w3.org/2000/svg"
+                viewBox="0 0 64 64"
+                className="h-7 w-7 shrink-0"
+              >
+                <rect width="64" height="64" rx="14" fill="#1E1633" />
+                <g transform="translate(7 7)">
+                  <rect x="18" y="0" width="14" height="14" rx="3" fill="#FFFFFF" />
+                  <rect x="0" y="18" width="14" height="14" rx="3" fill="#FFFFFF" />
+                  <rect x="18" y="18" width="14" height="14" rx="3" fill="#FFA500" />
+                  <rect x="36" y="18" width="14" height="14" rx="3" fill="#FFFFFF" />
+                  <rect x="18" y="36" width="14" height="14" rx="3" fill="#FFFFFF" />
+                </g>
+              </svg>
+              <span>Swiss Web3 Jobs</span>
+            </Link>
+            <span aria-hidden="true" className="h-4 w-px bg-slate-200" />
+            <Link
+              href="/"
+              className="inline-flex min-h-11 items-center gap-1.5 text-sm font-medium text-slate-600 transition-colors hover:text-slate-900"
             >
               <span aria-hidden="true">←</span>
               All Jobs
             </Link>
-            <span aria-hidden="true" className="h-5 w-px bg-white/15" />
-            <Link
-              href="/"
-              aria-label="Swiss Web3 Jobs home"
-              className="hidden items-center rounded-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white sm:flex"
-            >
-              <img src="/logo.svg" alt="Swiss Web3 Jobs" className="h-7 w-auto shrink-0" />
-            </Link>
           </div>
-          {!archived && (
-            <ApplyLink
-              href={applyHref}
-              target={applyTarget}
-              company={job.company}
-              jobTitle={job.title}
-              slug={canonicalSlug}
-              className="hidden min-h-11 items-center rounded-lg bg-[#FFA500] px-4 text-sm font-bold text-[#1E1633] transition-opacity hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#FFA500] sm:inline-flex"
-            >
-              Apply
-            </ApplyLink>
-          )}
         </div>
       </header>
 
@@ -178,7 +181,7 @@ export default async function JobPage({ params }: PageProps<"/jobs/[slug]">) {
           </div>
 
           <aside className="lg:sticky lg:top-20 lg:self-start">
-            <div className="rounded-2xl border border-[#1E1633]/15 border-t-4 border-t-[#FFA500] bg-white p-5 shadow-sm">
+            <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
               <div className="flex items-start gap-3">
                 <CompanyLogo company={job.company} domain={domain} />
                 <div className="min-w-0">
@@ -338,8 +341,7 @@ function JobHeader({
 
   return (
     <article>
-      <p className="inline-flex items-center gap-2 text-[11px] font-bold uppercase tracking-[0.14em] text-[#1E1633]">
-        <span aria-hidden="true" className="h-2 w-2 rounded-xs bg-[#FFA500]" />
+      <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#1E1633]">
         {SITE_NAME}
       </p>
       <h1 className="mt-2 text-2xl font-semibold tracking-tight text-slate-900 sm:text-3xl">
