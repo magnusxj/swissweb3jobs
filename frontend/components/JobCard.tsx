@@ -79,7 +79,7 @@ export function JobCard({ job }: { job: Job }) {
           aria-label={isBookmarked ? "Remove job" : "Save job"}
         >
           {isBookmarked ? (
-            <Bookmark className="w-5 h-5 fill-[#D97706] text-[#D97706]" />
+            <Bookmark className="w-5 h-5 fill-[#FFA500] text-[#FFA500]" />
           ) : (
             <Bookmark className="w-5 h-5 text-slate-400 hover:text-slate-700" />
           )}

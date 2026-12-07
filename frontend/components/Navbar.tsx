@@ -80,7 +80,7 @@ export function Navbar() {
                   <Bookmark className="w-5 h-5 text-slate-300" />
                   Saved Jobs
                   {bookmarkCount > 0 && (
-                    <span className="bg-[#D97706]/20 text-[#D97706] px-2 py-0.5 rounded text-xs ml-auto font-bold">
+                    <span className="bg-[#FFA500]/20 text-[#FFA500] px-2 py-0.5 rounded text-xs ml-auto font-bold">
                       {bookmarkCount}
                     </span>
                   )}
@@ -236,7 +236,7 @@ function JobAlertModal({ onClose }: { onClose: () => void }) {
                         onClick={() => setCategories((prev) => togglePill(prev, item))}
                         className={`rounded-full border px-3 py-1.5 text-xs font-medium transition-colors ${
                           active
-                            ? "border-[#D97706] bg-[#D97706] text-[#1E1633]"
+                            ? "border-[#FFA500] bg-[#FFA500] text-[#1E1633]"
                             : "border-slate-200 bg-slate-50 text-slate-700 hover:border-slate-300 hover:bg-slate-100"
                         }`}
                       >
@@ -264,7 +264,7 @@ function JobAlertModal({ onClose }: { onClose: () => void }) {
                         onClick={() => setLocations((prev) => togglePill(prev, item))}
                         className={`rounded-full border px-3 py-1.5 text-xs font-medium transition-colors ${
                           active
-                            ? "border-[#D97706] bg-[#D97706] text-[#1E1633]"
+                            ? "border-[#FFA500] bg-[#FFA500] text-[#1E1633]"
                             : "border-slate-200 bg-slate-50 text-slate-700 hover:border-slate-300 hover:bg-slate-100"
                         }`}
                       >
@@ -282,7 +282,7 @@ function JobAlertModal({ onClose }: { onClose: () => void }) {
               <button
                 type="submit"
                 disabled={submitting}
-                className="mt-2 w-full rounded-xl bg-[#D97706] py-3 text-sm font-semibold text-[#1E1633] transition-colors hover:bg-[#B45309] hover:text-white disabled:cursor-not-allowed disabled:opacity-60"
+                className="mt-2 w-full rounded-xl bg-[#FFA500] py-3 text-sm font-bold text-[#1E1633] transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-60"
               >
                 {submitting ? "Saving..." : "Save Job Alert"}
               </button>

@@ -99,7 +99,7 @@ export function Hero({
         viewBox="0 0 220 220"
         fill="none"
       >
-        <path d="M220 0 H0 A220 220 0 0 0 220 220 Z" fill="#D97706" />
+        <path d="M220 0 H0 A220 220 0 0 0 220 220 Z" fill="#FFA500" />
       </svg>
       <svg
         aria-hidden="true"
@@ -107,7 +107,7 @@ export function Hero({
         viewBox="0 0 240 120"
         fill="none"
       >
-        <path d="M0 0 H180 A60 60 0 0 1 240 60 V120 H0 Z" fill="#D97706" />
+        <path d="M0 0 H180 A60 60 0 0 1 240 60 V120 H0 Z" fill="#FFA500" />
       </svg>
       <div className="relative z-10 mx-auto flex w-full max-w-5xl flex-col px-4 pt-12 pb-20">
         <div className="flex flex-col items-center justify-center pt-8 pb-10 text-center">
@@ -154,7 +154,7 @@ export function Hero({
             </div>
             <button
               type="submit"
-              className="shrink-0 rounded-full bg-[#D97706] px-7 py-3 text-sm font-semibold text-[#1E1633] transition-colors hover:bg-[#B45309] hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#D97706]"
+              className="shrink-0 rounded-full bg-[#FFA500] px-7 py-3 text-sm font-bold text-[#1E1633] transition-opacity hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#FFA500]"
             >
               Search
             </button>

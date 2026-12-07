@@ -10,8 +10,7 @@
   color-scheme: light;
   --brand-dark: #1E1633;
   --brand-dark-elevated: #2A2046;
-  --brand-gold: #D97706;
-  --brand-gold-hover: #B45309;
+  --brand-gold: #FFA500;
 }
 
 /*
@@ -38,7 +37,7 @@ body {
 }
 
 ::selection {
-  background-color: #FEF3C7;
+  background-color: #FFA500;
   color: #1E1633;
 }
 
