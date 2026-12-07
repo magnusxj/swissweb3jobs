@@ -80,7 +80,7 @@ export function JobCardList({
         {bookmarkedFilter && (
           <Link
             href="/#jobs"
-            className="mt-4 inline-block px-4 py-2 bg-[#231b42] text-white rounded-lg text-sm font-semibold hover:bg-slate-800 transition"
+            className="mt-4 inline-block rounded-lg bg-[#1E1633] px-4 py-2 text-sm font-semibold text-white transition hover:bg-[#2A2046]"
           >
             Show all jobs
           </Link>

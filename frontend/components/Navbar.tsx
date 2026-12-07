@@ -32,11 +32,12 @@ export function Navbar() {
 
   return (
     <>
-      <header className="sticky top-0 z-40 border-b border-white/10 bg-[#231b42] backdrop-blur">
+      <header className="sticky top-0 z-40 border-b border-white/10 bg-[#1E1633]">
         <div className="mx-auto flex w-full max-w-5xl items-center justify-between gap-2 px-4 py-3">
           <div className="flex min-w-0 items-center gap-3">
-            <img src="/logo.svg" alt="Swiss Web3 Jobs" className="h-7 w-auto shrink-0" />
-            
+            <Link href="/" className="flex items-center focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white rounded-md">
+              <img src="/logo.svg" alt="Swiss Web3 Jobs" className="h-8 w-auto shrink-0" />
+            </Link>
           </div>
           <div className="flex items-center gap-3">
             <PostJobButton />
@@ -57,7 +58,7 @@ export function Navbar() {
       {isOpen && (
         <div className="fixed inset-0 z-50 flex justify-end">
           <div className="absolute inset-0 bg-black/50 transition-opacity" onClick={() => setIsOpen(false)}></div>
-          <div className="relative flex w-72 md:w-80 flex-col justify-between border-l border-white/10 bg-[#1c1836] p-6 shadow-2xl transition-transform">
+          <div className="relative flex w-72 md:w-80 flex-col justify-between border-l border-white/10 bg-[#1E1633] p-6 shadow-2xl transition-transform">
             <div>
               <div className="flex items-center justify-between">
                 <h2 className="text-lg font-bold text-white">Menu</h2>
@@ -79,7 +80,7 @@ export function Navbar() {
                   <Bookmark className="w-5 h-5 text-slate-300" />
                   Saved Jobs
                   {bookmarkCount > 0 && (
-                    <span className="bg-[#e04f38]/20 text-[#e04f38] px-2 py-0.5 rounded text-xs ml-auto font-bold">
+                    <span className="bg-[#D97706]/20 text-[#D97706] px-2 py-0.5 rounded text-xs ml-auto font-bold">
                       {bookmarkCount}
                     </span>
                   )}
@@ -235,7 +236,7 @@ function JobAlertModal({ onClose }: { onClose: () => void }) {
                         onClick={() => setCategories((prev) => togglePill(prev, item))}
                         className={`rounded-full border px-3 py-1.5 text-xs font-medium transition-colors ${
                           active
-                            ? "border-[#ea580c] bg-[#ea580c] text-white"
+                            ? "border-[#D97706] bg-[#D97706] text-[#1E1633]"
                             : "border-slate-200 bg-slate-50 text-slate-700 hover:border-slate-300 hover:bg-slate-100"
                         }`}
                       >
@@ -263,7 +264,7 @@ function JobAlertModal({ onClose }: { onClose: () => void }) {
                         onClick={() => setLocations((prev) => togglePill(prev, item))}
                         className={`rounded-full border px-3 py-1.5 text-xs font-medium transition-colors ${
                           active
-                            ? "border-[#ea580c] bg-[#ea580c] text-white"
+                            ? "border-[#D97706] bg-[#D97706] text-[#1E1633]"
                             : "border-slate-200 bg-slate-50 text-slate-700 hover:border-slate-300 hover:bg-slate-100"
                         }`}
                       >
@@ -281,7 +282,7 @@ function JobAlertModal({ onClose }: { onClose: () => void }) {
               <button
                 type="submit"
                 disabled={submitting}
-                className="mt-2 w-full rounded-xl bg-[#ea580c] py-3 text-sm font-semibold text-white transition-colors hover:bg-[#d94e08] disabled:cursor-not-allowed disabled:opacity-60"
+                className="mt-2 w-full rounded-xl bg-[#D97706] py-3 text-sm font-semibold text-[#1E1633] transition-colors hover:bg-[#B45309] hover:text-white disabled:cursor-not-allowed disabled:opacity-60"
               >
                 {submitting ? "Saving..." : "Save Job Alert"}
               </button>

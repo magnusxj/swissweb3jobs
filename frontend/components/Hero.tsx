@@ -30,7 +30,7 @@ function PartnerBadge({ partner }: { partner: HeroPartner }) {
     return (
       <span
         aria-hidden="true"
-        className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-[#231b42] text-[10px] font-bold tracking-wider text-white"
+        className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-[#1E1633] text-[10px] font-bold tracking-wider text-white"
       >
         {initials}
       </span>
@@ -92,16 +92,22 @@ export function Hero({
 
   return (
     <>
-    <section className="relative overflow-hidden bg-[#231b42] text-white">
+    <section className="relative overflow-hidden bg-[#1E1633] text-white">
       <svg
-        className="absolute bottom-0 left-1/2 -translate-x-1/2 w-full max-w-[1440px] h-[220px] pointer-events-none z-0"
-        viewBox="0 0 1440 220"
+        aria-hidden="true"
+        className="pointer-events-none absolute top-0 right-0 z-0 h-28 w-28 sm:h-40 sm:w-40 md:h-52 md:w-52"
+        viewBox="0 0 220 220"
         fill="none"
-        preserveAspectRatio="xMidYMax slice"
       >
-        <circle cx="850" cy="240" r="140" fill="#e04f38" />
-        <polygon points="1030,220 1130,35 1270,65 1270,220" fill="#e04f38" />
-        <polygon points="1390,220 1440,120 1440,220" fill="#e04f38" />
+        <path d="M220 0 H0 A220 220 0 0 0 220 220 Z" fill="#D97706" />
+      </svg>
+      <svg
+        aria-hidden="true"
+        className="pointer-events-none absolute bottom-0 left-0 z-0 h-14 w-28 sm:h-20 sm:w-44 md:h-28 md:w-56"
+        viewBox="0 0 240 120"
+        fill="none"
+      >
+        <path d="M0 0 H180 A60 60 0 0 1 240 60 V120 H0 Z" fill="#D97706" />
       </svg>
       <div className="relative z-10 mx-auto flex w-full max-w-5xl flex-col px-4 pt-12 pb-20">
         <div className="flex flex-col items-center justify-center pt-8 pb-10 text-center">
@@ -148,7 +154,7 @@ export function Hero({
             </div>
             <button
               type="submit"
-              className="shrink-0 rounded-full bg-[#ea580c] px-7 py-3 text-sm font-semibold text-white transition-all hover:bg-[#d94e08] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#ea580c]"
+              className="shrink-0 rounded-full bg-[#D97706] px-7 py-3 text-sm font-semibold text-[#1E1633] transition-colors hover:bg-[#B45309] hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#D97706]"
             >
               Search
             </button>
@@ -165,7 +171,7 @@ export function Hero({
     <div className="w-full overflow-hidden bg-white pt-6 pb-6 sm:pt-8 sm:pb-8 border-b border-slate-200">
       <div className="mx-auto w-full max-w-5xl px-4">
         <p className="text-center text-[10px] font-semibold uppercase tracking-[0.16em] text-slate-400 sm:text-[11px] mb-4">
-          Trusted roles from leading Swiss teams
+          CURRENT OPEN ROLES ACROSS SWITZERLAND&apos;S WEB3 &amp; DIGITAL ASSET ECOSYSTEM
         </p>
       </div>
 

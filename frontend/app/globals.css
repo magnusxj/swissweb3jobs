@@ -8,6 +8,10 @@
 
 :root {
   color-scheme: light;
+  --brand-dark: #1E1633;
+  --brand-dark-elevated: #2A2046;
+  --brand-gold: #D97706;
+  --brand-gold-hover: #B45309;
 }
 
 /*
@@ -34,8 +38,8 @@ body {
 }
 
 ::selection {
-  background-color: #dbeafe;
-  color: #0f172a;
+  background-color: #FEF3C7;
+  color: #1E1633;
 }
 
 /* Horizontale Filter-Pills ohne sichtbare Scrollbar (mobil). */

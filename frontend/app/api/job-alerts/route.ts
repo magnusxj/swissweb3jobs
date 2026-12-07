@@ -117,7 +117,7 @@ function confirmationHtml(data: JobAlertData): string {
     <li><strong>Categories:</strong> ${escapeHtml(formatCategories(data.categories))}</li>
     <li><strong>Locations:</strong> ${escapeHtml(formatLocations(data.locations))}</li>
   </ul>
-  <p>Browse current roles anytime at <a href="https://swissweb3jobs.ch" style="color:#ea580c">https://swissweb3jobs.ch</a>.</p>
+  <p>Browse current roles anytime at <a href="https://swissweb3jobs.ch" style="color:#B45309">https://swissweb3jobs.ch</a>.</p>
   <p style="font-size:13px;color:#475569">To unsubscribe or update your alert, simply reply to this email.</p>
   <p>Best regards,<br />Swiss Web3 Jobs</p>
 </body></html>`;
