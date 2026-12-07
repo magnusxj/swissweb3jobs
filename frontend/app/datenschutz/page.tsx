@@ -60,10 +60,12 @@ export default async function DatenschutzPage() {
 
       <LegalSection title="Hosting and server logs">
         <p>
-          When this website is accessed, the hosting provider records technical
-          access data in server logs. This typically includes the IP address, date
-          and time of access, the requested URL, the browser and operating system
-          used, and the previously visited page if it is transmitted.
+          This website is hosted by <strong>Vercel Inc.</strong> (440 N Barranca
+          Ave #4133, Covina, CA 91723, USA). When this website is accessed,
+          Vercel records technical access data in server logs. This typically
+          includes the IP address, date and time of access, the requested URL,
+          the browser and operating system used, and the previously visited page
+          if it is transmitted.
         </p>
         <p>
           This data is used exclusively for the secure and stable operation of the
@@ -72,6 +74,16 @@ export default async function DatenschutzPage() {
           processing is based on the overriding interest in secure and functional
           operation (Art. 31 Para. 1 revFADP). The logs are retained only for as
           long as necessary for these purposes.
+        </p>
+        <p>
+          <strong>Cross-border data disclosure (Art. 19 Para. 4 revFADP):</strong>{" "}
+          Due to the hosting infrastructure of Vercel Inc., technical access and
+          server log data may be processed in or disclosed to the United States
+          (USA). Vercel Inc. is certified under the{" "}
+          <strong>Swiss-U.S. Data Privacy Framework (DPF)</strong> and
+          additionally relies on{" "}
+          <strong>EU/Swiss Standard Contractual Clauses (SCCs)</strong> to
+          ensure an adequate level of data protection.
         </p>
       </LegalSection>
 
@@ -86,6 +98,36 @@ export default async function DatenschutzPage() {
           application links (including UTM parameters) are recorded without
           cookies, without storing IP addresses, and without creating personal
           user profiles.
+        </p>
+      </LegalSection>
+
+      <LegalSection title="Job Alerts (Email notifications)">
+        <p>
+          You can voluntarily provide your email address (and optional category
+          or location preferences) to subscribe to Job Alerts. Your email address
+          is used exclusively to send you matching job offers and related alert
+          confirmations.
+        </p>
+        <p>
+          Email delivery and alert confirmations are processed using the
+          transactional email service <strong>Resend</strong> (Resend Inc., USA),
+          and your subscription preferences are transmitted to our mailbox (
+          <a href={`mailto:${MAIL}`} className={LINK}>
+            {MAIL}
+          </a>
+          ) solely for managing and sending the requested alerts. No separate
+          third-party marketing database is used. Where data is processed in the
+          USA by Resend Inc., transfers are safeguarded by Standard Contractual
+          Clauses (SCCs) under Art. 19 Para. 4 revFADP.
+        </p>
+        <p>
+          You can unsubscribe from Job Alerts or update your preferences at any
+          time via the unsubscribe option/replying to an alert email, or by
+          sending an email to{" "}
+          <a href={`mailto:${MAIL}`} className={LINK}>
+            {MAIL}
+          </a>
+          .
         </p>
       </LegalSection>
 
@@ -112,8 +154,10 @@ export default async function DatenschutzPage() {
         <p>
           Data is not sold and is not passed on for advertising purposes.
           Processing by third parties occurs only to the extent necessary to
-          operate the website, for example by the hosting provider as a processor,
-          or where a statutory obligation exists.
+          operate the website and its features, such as by Vercel Inc. (USA) as
+          our hosting processor or Resend Inc. (USA) for email delivery, or
+          where a statutory obligation exists. Cross-border disclosures to the
+          USA are safeguarded as described above.
         </p>
       </LegalSection>
 
