@@ -7,6 +7,7 @@ import { FilterBar } from "@/components/FilterBar";
 import { Footer } from "@/components/Footer";
 import { Hero } from "@/components/Hero";
 import { PostJobButton } from "@/components/PostJobButton";
+import { SortSelect } from "@/components/SortSelect";
 import { companyDomain, companyLogoUrl } from "@/lib/company";
 import { getJobs, parseFilters } from "@/lib/jobs";
 
@@ -121,9 +122,7 @@ async function Results({
             : `${jobs.length} verified roles in Crypto Valley`}
         </p>
         {jobs.length > 0 && (
-          <span className="text-xs text-slate-500">
-            {hasFeatured ? "Featured first · then newest" : "Newest first"}
-          </span>
+          <SortSelect sort={filters.sort ?? "newest"} hasFeatured={hasFeatured} />
         )}
       </div>
 

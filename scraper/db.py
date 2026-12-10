@@ -12,10 +12,13 @@ Enthält:
 import re
 import sqlite3
 from contextlib import contextmanager
+from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 
 # Immer absolut, unabhängig vom Aufrufort im Terminal.
 DB_PATH = Path(__file__).resolve().parent.parent / "data" / "jobs.db"
+MAX_JOB_AGE_DAYS = 180
+_DATE_PREFIX_RE = re.compile(r"^(\d{4}-\d{2}-\d{2})")
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS jobs (
@@ -70,7 +73,7 @@ UPDATE jobs SET
     summary = COALESCE(NULLIF(?, ''), summary),
     apply_url = ?,
     source_site = ?,
-    status = 'active',
+    status = ?,
     posted_at = COALESCE(NULLIF(?, ''), posted_at),
     dedupe_key = ?
 WHERE id = ?
@@ -125,6 +128,33 @@ def _clean_block(value) -> str:
             continue
         zeilen.append(zeile)
     return "\n".join(zeilen).strip()
+
+
+def parse_posted_date(value: str | None) -> date | None:
+    """Extrahiert das YYYY-MM-DD-Datum aus einem posted_at-String."""
+    text = _clean(value)
+    if not text:
+        return None
+    match = _DATE_PREFIX_RE.match(text)
+    if not match:
+        return None
+    try:
+        return date.fromisoformat(match.group(1))
+    except ValueError:
+        return None
+
+
+def is_expired_posted_at(
+    posted_at: str | None,
+    max_age_days: int = MAX_JOB_AGE_DAYS,
+    today: date | None = None,
+) -> bool:
+    """True, wenn posted_at älter als max_age_days Tage ist."""
+    posted_date = parse_posted_date(posted_at)
+    if posted_date is None:
+        return False
+    ref_today = today or datetime.now(timezone.utc).date()
+    return posted_date < (ref_today - timedelta(days=max_age_days))
 
 
 def _ascii_key(value) -> str:
@@ -217,16 +247,24 @@ def insert_job(job: dict) -> bool:
 
     with get_connection() as conn:
         bestehend = conn.execute(
-            "SELECT id FROM jobs WHERE source_url = ?", (daten["source_url"],)
+            "SELECT id, posted_at, status FROM jobs WHERE source_url = ?",
+            (daten["source_url"],),
         ).fetchone()
 
         if bestehend is None:
             bestehend = conn.execute(
-                "SELECT id FROM jobs WHERE dedupe_key = ? ORDER BY id LIMIT 1", (key,)
+                "SELECT id, posted_at, status FROM jobs WHERE dedupe_key = ? ORDER BY id LIMIT 1",
+                (key,),
             ).fetchone()
 
         if bestehend is not None:
             job_id = bestehend["id"]
+            effective_posted_at = posted_at or _clean(bestehend["posted_at"])
+            target_status = (
+                "archived"
+                if is_expired_posted_at(effective_posted_at)
+                else (_clean(job.get("status")) or "active")
+            )
 
             # source_url nur übernehmen, wenn sie keinem anderen Job gehört.
             konflikt = conn.execute(
@@ -251,11 +289,15 @@ def insert_job(job: dict) -> bool:
                     summary,
                     daten["apply_url"],
                     daten["source_site"],
+                    target_status,
                     posted_at,
                     key,
                     job_id,
                 ),
             )
+            return False
+
+        if is_expired_posted_at(posted_at):
             return False
 
         conn.execute(

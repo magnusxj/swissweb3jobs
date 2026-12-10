@@ -26,11 +26,13 @@ export type Job = {
 
 export type LocationFilter = "zuerich" | "zug" | "geneva" | "remote";
 export type WorkplaceFilter = "Remote" | "Hybrid" | "On-site";
+export type SortOrder = "newest" | "oldest";
 
 export type JobFilters = {
   q: string;
   ort: LocationFilter | null;
   workplace: WorkplaceFilter | null;
+  sort?: SortOrder;
 };
 
 /**
@@ -157,7 +159,10 @@ const LOCATION_SQL: Record<LocationFilter, string> = {
 };
 
 export function getJobs(filters: JobFilters): Job[] {
-  const where: string[] = ["COALESCE(status, 'active') != 'archived'"];
+  const where: string[] = [
+    "COALESCE(status, 'active') != 'archived'",
+    "(posted_at IS NULL OR posted_at >= date('now', '-180 days'))",
+  ];
   const params: (string | number)[] = [];
 
   if (filters.ort) {
@@ -176,10 +181,11 @@ export function getJobs(filters: JobFilters): Job[] {
     params.push(like, like, like);
   }
 
+  const dir = filters.sort === "oldest" ? "ASC" : "DESC";
   const sql = `
     SELECT * FROM jobs
     WHERE ${where.join(" AND ")}
-    ORDER BY is_featured DESC, COALESCE(posted_at, created_at) DESC, id DESC
+    ORDER BY is_featured DESC, COALESCE(posted_at, created_at) ${dir}, id ${dir}
   `;
 
   return queryAll<Job>(sql, ...params);
@@ -190,6 +196,7 @@ export function getActiveJobs(): Job[] {
   return queryAll<Job>(
     `SELECT * FROM jobs
      WHERE status = 'active'
+       AND (posted_at IS NULL OR posted_at >= date('now', '-180 days'))
      ORDER BY COALESCE(posted_at, created_at) DESC, id DESC`,
   );
 }
@@ -224,6 +231,7 @@ export function parseFilters(searchParams: {
 
   const ort = one(searchParams.ort);
   const workplace = one(searchParams.workplace);
+  const sort = one(searchParams.sort);
 
   return {
     q: one(searchParams.q).slice(0, 100),
@@ -237,6 +245,7 @@ export function parseFilters(searchParams: {
       workplace === "On-site"
         ? workplace
         : null,
+    sort: sort === "oldest" ? "oldest" : "newest",
   };
 }
 

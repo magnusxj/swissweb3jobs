@@ -41,6 +41,7 @@ BASE_DIR = Path(__file__).resolve().parent
 if str(BASE_DIR) not in sys.path:
     sys.path.insert(0, str(BASE_DIR))
 
+import check_links  # noqa: E402
 import db  # noqa: E402
 from geo import is_bare_remote, is_swiss_location, normalize_location  # noqa: E402
 
@@ -1414,7 +1415,10 @@ async def scrape_taurus(page, stats: dict) -> list[dict]:
                 continue
             gesehen.add(url)
 
-            posting = json_ld_jobposting(http_get(url)) or {}
+            detail_html = http_get(url)
+            if _skip_if_closed_html(detail_html, url, stats):
+                continue
+            posting = json_ld_jobposting(detail_html) or {}
             adresse = (posting.get("jobLocation") or {}).get("address", {})
             roh_ort = location_from_postal(adresse) or "Genève, Switzerland"
             ort, kanton = swiss_location(roh_ort, cfg["hq"])
@@ -1478,7 +1482,10 @@ async def scrape_bitcoin_suisse(page, stats: dict) -> list[dict]:
             url = clean_text(eintrag.get("url"))
             if not url:
                 continue
-            posting = json_ld_jobposting(http_get(url)) or {}
+            detail_html = http_get(url)
+            if _skip_if_closed_html(detail_html, url, stats):
+                continue
+            posting = json_ld_jobposting(detail_html) or {}
             adresse = (posting.get("jobLocation") or {}).get("address", {})
             roh_ort = location_from_postal(adresse)
             land = clean_text(adresse.get("addressCountry")).upper()
@@ -1878,6 +1885,8 @@ async def scrape_wyden(page, stats: dict) -> list[dict]:
     for url in urls:
         try:
             detail_html = http_get(url)
+            if _skip_if_closed_html(detail_html, url, stats):
+                continue
             posting = json_ld_jobposting(detail_html) or {}
             titel = clean_text(posting.get("title"))
             if not titel:
@@ -1932,6 +1941,8 @@ async def scrape_mathrix(stats: dict) -> list[dict]:
         url = urljoin(board_url, pfad)
         try:
             detail_html = http_get(url)
+            if _skip_if_closed_html(detail_html, url, stats):
+                continue
             posting = json_ld_jobposting(detail_html) or {}
             titel = clean_text(posting.get("title"))
             if not titel:
@@ -1989,6 +2000,8 @@ async def scrape_chainsecurity(stats: dict) -> list[dict]:
         url = urljoin("https://www.chainsecurity.com", pfad)
         try:
             detail_html = http_get(url)
+            if _skip_if_closed_html(detail_html, url, stats):
+                continue
             posting = json_ld_jobposting(detail_html) or {}
             titel = clean_text(posting.get("title"))
             if not titel:
@@ -2148,6 +2161,8 @@ async def _scrape_rmk_search(
     for url in sorted(kandidaten):
         try:
             detail_html = http_get(url)
+            if _skip_if_closed_html(detail_html, url, stats):
+                continue
             posting = json_ld_jobposting(detail_html) or {}
             titel = clean_text(posting.get("title"))
             if not titel or "${" in titel:
@@ -2257,6 +2272,8 @@ async def scrape_ey_ch(stats: dict) -> list[dict]:
     for url in sorted(kandidaten):
         try:
             detail_html = http_get(url)
+            if _skip_if_closed_html(detail_html, url, stats):
+                continue
             posting = json_ld_jobposting(detail_html) or {}
             titel = clean_text(posting.get("title"))
             if not titel:
@@ -2337,6 +2354,8 @@ async def scrape_deloitte_ch(stats: dict) -> list[dict]:
     for url in sorted(kandidaten):
         try:
             detail_html = http_get(url)
+            if _skip_if_closed_html(detail_html, url, stats):
+                continue
             posting = json_ld_jobposting(detail_html) or {}
             titel = clean_text(posting.get("title")) or clean_text(
                 re.sub(r"<[^>]+>", " ", (re.findall(r"(?is)<h1[^>]*>(.*?)</h1>", detail_html) or [""])[0])
@@ -2476,6 +2495,8 @@ async def scrape_youhodler(stats: dict) -> list[dict]:
             stats["fehler"] += 1
             log(f"  Fehler bei {pfad}: {type(exc).__name__}: {exc}")
             continue
+        if _skip_if_closed_html(detail, url, stats):
+            continue
 
         haupt = re.search(r"(?is)<main[\s\S]*?</main>", detail)
         text = html_to_text(haupt.group(0) if haupt else detail)
@@ -2577,8 +2598,26 @@ ALL_SOURCES = [
 ]
 
 
+def _skip_if_closed_html(raw_html: str, url: str, stats: dict) -> bool:
+    """Prüft sichtbaren HTML-Text (ohne script/style) auf Closed-Signale ohne Apply-Button."""
+    reason = check_links.detect_closed_html(raw_html)
+    if not reason:
+        return False
+    stats["geschlossen"] = stats.get("geschlossen", 0) + 1
+    log(f"  übersprungen ({reason}): {url}")
+    return True
+
+
 async def run_pipeline(headless: bool, quellen: set[str]) -> tuple[int, int, int, int]:
-    stats = {"neu": 0, "duplikate": 0, "fehler": 0, "gefunden": 0, "ausserhalb_ch": 0}
+    stats = {
+        "neu": 0,
+        "duplikate": 0,
+        "fehler": 0,
+        "gefunden": 0,
+        "ausserhalb_ch": 0,
+        "veraltet": 0,
+        "geschlossen": 0,
+    }
 
     async with async_playwright() as playwright:
         browser = await playwright.chromium.launch(
@@ -2710,6 +2749,12 @@ async def run_pipeline(headless: bool, quellen: set[str]) -> tuple[int, int, int
             await context.close()
             await browser.close()
 
+    if stats.get("veraltet") or stats.get("geschlossen"):
+        log(
+            f"Filter: {stats.get('veraltet', 0)} wegen Max-Age (> {db.MAX_JOB_AGE_DAYS} Tage), "
+            f"{stats.get('geschlossen', 0)} wegen Closed-Signal übersprungen."
+        )
+
     return stats["neu"], stats["duplikate"], stats["fehler"], stats["ausserhalb_ch"]
 
 
@@ -2717,6 +2762,14 @@ async def persist(jobs: list[dict], stats: dict):
     """Schreibt Jobs einzeln und zählt neu vs. Duplikat."""
     for job in jobs:
         try:
+            if db.is_expired_posted_at(job.get("posted_at")):
+                db.insert_job(job)
+                stats["veraltet"] = stats.get("veraltet", 0) + 1
+                log(
+                    f"  übersprungen/archiviert (Max-Age > {db.MAX_JOB_AGE_DAYS} Tage, "
+                    f"posted_at={job.get('posted_at')}): {job.get('title')}"
+                )
+                continue
             if db.insert_job(job):
                 stats["neu"] += 1
             else:

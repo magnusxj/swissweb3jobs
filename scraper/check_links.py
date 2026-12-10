@@ -14,12 +14,12 @@ Log: data/automation.log
 """
 
 import argparse
-import html
 import logging
 import re
 import sqlite3
 import sys
 import time
+from html.parser import HTMLParser
 from pathlib import Path
 from urllib.parse import parse_qs, urlparse
 
@@ -81,14 +81,17 @@ SOFT_404_PATTERNS = [
     "that job is no longer open for applications",
     "no longer open for applications",
     "no longer accepting applications",
+    "no longer accepting",
     "the job you are looking for is no longer open",
     "is no longer open",
     "job has been filled",
+    "position has been filled",
     "position has been closed",
     "posting has been closed",
     "vacancy has been closed",
     "vacancy is closed",
     "this job is closed",
+    "job is closed",
     "job has expired",
     "position has expired",
     "job not found",
@@ -108,7 +111,58 @@ SOFT_404_PATTERNS = [
     "the job you are looking for is no longer available",
     "this position has been filled",
     "application closed",
+    "applications are closed",
 ]
+
+TITLE_CLOSED_PATTERNS = (
+    "job not found",
+    "page not found",
+    "inserat nicht gefunden",
+    "seite nicht gefunden",
+    "job is closed",
+    "this job is closed",
+    "position has been filled",
+    "no longer accepting",
+    "no longer available",
+    "no longer open",
+)
+
+_VOID_TAGS = {
+    "area", "base", "br", "col", "embed", "hr", "img", "input",
+    "link", "meta", "param", "source", "track", "wbr",
+}
+_SKIP_TAGS = {"script", "style", "noscript", "template", "svg"}
+
+APPLY_BTN_RE = re.compile(
+    r"\b(?:"
+    r"apply(?:\s+(?:now|here|online|today|with\s+\w+|for\s+this\s+(?:job|position|role)))?"
+    r"|submit\s+(?:your\s+)?application"
+    r"|i['’]?m\s+interested"
+    r"|(?:jetzt\s+|online\s+)?bewerben"
+    r"|postuler(?:\s+maintenant)?"
+    r")\b",
+    re.IGNORECASE,
+)
+APPLY_BTN_EXCLUDE_RE = re.compile(
+    r"\b(?:filter|filters|alert|alerts|cookie|cookies|similar|other\s+jobs|other\s+positions)\b",
+    re.IGNORECASE,
+)
+
+_PLAYWRIGHT_APPLY_JS = """() => {
+  const applyRe = /\\b(?:apply(?:\\s+(?:now|here|online|today|with\\s+\\w+|for\\s+this\\s+(?:job|position|role)))?|submit\\s+(?:your\\s+)?application|i['’]?m\\s+interested|(?:jetzt\\s+|online\\s+)?bewerben|postuler(?:\\s+maintenant)?)\\b/i;
+  const excludeRe = /\\b(?:filter|filters|alert|alerts|cookie|cookies|similar|other\\s+jobs|other\\s+positions)\\b/i;
+  const els = document.querySelectorAll('a, button, input[type="submit"], input[type="button"], [role="button"]');
+  for (const el of els) {
+    if (el.disabled || el.getAttribute('aria-disabled') === 'true') continue;
+    const style = window.getComputedStyle(el);
+    if (!style || style.display === 'none' || style.visibility === 'hidden' || parseFloat(style.opacity || '1') === 0) continue;
+    const rect = el.getBoundingClientRect();
+    if (rect.width <= 0 || rect.height <= 0) continue;
+    const label = (el.innerText || el.value || el.getAttribute('aria-label') || el.getAttribute('title') || '').replace(/\\s+/g, ' ').trim();
+    if (label && applyRe.test(label) && !excludeRe.test(label)) return true;
+  }
+  return false;
+}"""
 
 JS_ATS_DOMAINS = (
     "ashbyhq.com",
@@ -152,9 +206,16 @@ def setup_logging() -> logging.Logger:
     return logger
 
 
+def _open_db(db_path: Path) -> sqlite3.Connection:
+    conn = sqlite3.connect(str(db_path), timeout=30)
+    conn.execute("PRAGMA busy_timeout = 30000")
+    conn.execute("PRAGMA journal_mode = DELETE")
+    return conn
+
+
 def ensure_schema(db_path: Path) -> None:
     """Stellt sicher, dass `failed_checks` in der Ziel-DB vorhanden ist."""
-    with sqlite3.connect(str(db_path)) as conn:
+    with _open_db(db_path) as conn:
         cols = {
             row[1]
             for row in conn.execute("PRAGMA table_info(jobs)").fetchall()
@@ -166,33 +227,164 @@ def ensure_schema(db_path: Path) -> None:
             conn.commit()
 
 
+class _VisiblePageParser(HTMLParser):
+    """Extrahiert sichtbaren Text, Title/H1 und aktive Apply-Buttons ohne script/style."""
+
+    def __init__(self) -> None:
+        super().__init__(convert_charrefs=True)
+        self._skip_stack: list[str] = []
+        self._hidden_stack: list[tuple[str, bool]] = []
+        self._text_parts: list[str] = []
+        self._title_h1_parts: list[str] = []
+        self._in_title_h1 = 0
+        self._btn_stack: list[tuple[str, bool, list[str]]] = []
+        self.apply_buttons: list[str] = []
+
+    @staticmethod
+    def _is_hidden(attrs: dict[str, str]) -> bool:
+        if "hidden" in attrs:
+            return True
+        if (attrs.get("aria-hidden") or "").lower() == "true":
+            return True
+        style = (attrs.get("style") or "").lower()
+        return bool(re.search(r"display\s*:\s*none|visibility\s*:\s*hidden", style))
+
+    @staticmethod
+    def _is_apply_label(label: str) -> bool:
+        return bool(label and APPLY_BTN_RE.search(label) and not APPLY_BTN_EXCLUDE_RE.search(label))
+
+    def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
+        tag = tag.lower()
+        attrs_dict = {k.lower(): (v if v is not None else "") for k, v in attrs}
+        if tag in _SKIP_TAGS:
+            self._skip_stack.append(tag)
+            return
+        if self._skip_stack:
+            return
+
+        is_void = tag in _VOID_TAGS
+        hidden = self._is_hidden(attrs_dict) or (self._hidden_stack[-1][1] if self._hidden_stack else False)
+        if not is_void:
+            self._hidden_stack.append((tag, hidden))
+        if hidden:
+            return
+
+        if tag in ("title", "h1"):
+            self._in_title_h1 += 1
+
+        if tag == "input":
+            itype = (attrs_dict.get("type") or "").lower()
+            disabled = ("disabled" in attrs_dict) or ((attrs_dict.get("aria-disabled") or "").lower() == "true")
+            if itype in ("submit", "button") and not disabled:
+                label = re.sub(
+                    r"\s+", " ", f"{attrs_dict.get('value', '')} {attrs_dict.get('aria-label', '')}"
+                ).strip()
+                if self._is_apply_label(label):
+                    self.apply_buttons.append(label)
+        elif tag in ("a", "button") or (attrs_dict.get("role") or "").lower() == "button":
+            disabled = ("disabled" in attrs_dict) or ((attrs_dict.get("aria-disabled") or "").lower() == "true")
+            self._btn_stack.append((
+                tag,
+                disabled,
+                [attrs_dict.get("aria-label", ""), attrs_dict.get("title", "")],
+            ))
+
+    def handle_endtag(self, tag: str) -> None:
+        tag = tag.lower()
+        if self._skip_stack:
+            if tag in self._skip_stack:
+                while self._skip_stack:
+                    if self._skip_stack.pop() == tag:
+                        break
+            return
+        if tag in _VOID_TAGS:
+            return
+
+        if self._btn_stack and self._btn_stack[-1][0] == tag:
+            _, disabled, parts = self._btn_stack.pop()
+            if not disabled:
+                label = re.sub(r"\s+", " ", " ".join(p.strip() for p in parts if p and p.strip())).strip()
+                if self._is_apply_label(label):
+                    self.apply_buttons.append(label)
+
+        if tag in ("title", "h1") and self._in_title_h1 > 0:
+            self._in_title_h1 -= 1
+
+        if self._hidden_stack:
+            for idx in range(len(self._hidden_stack) - 1, -1, -1):
+                if self._hidden_stack[idx][0] == tag:
+                    del self._hidden_stack[idx:]
+                    break
+
+    def handle_data(self, data: str) -> None:
+        if self._skip_stack:
+            return
+        if self._hidden_stack and self._hidden_stack[-1][1]:
+            return
+        self._text_parts.append(data)
+        if self._in_title_h1 > 0:
+            self._title_h1_parts.append(data)
+        for _, _, parts in self._btn_stack:
+            parts.append(data)
+
+
+def parse_visible_html(raw_html: str) -> tuple[str, str, bool]:
+    """Gibt `(visible_text, title_and_h1_lower, has_active_apply_button)` zurück."""
+    parser = _VisiblePageParser()
+    parser.feed(raw_html or "")
+    parser.close()
+    visible_text = re.sub(r"\s+", " ", " ".join(parser._text_parts)).strip()
+    title_h1 = re.sub(r"\s+", " ", " ".join(parser._title_h1_parts)).strip().lower()
+    return visible_text, title_h1, bool(parser.apply_buttons)
+
+
 def strip_html_text(raw_html: str) -> str:
-    cleaned = re.sub(r"(?is)<(script|style|noscript)[^>]*>.*?</\1>", " ", raw_html)
-    cleaned = re.sub(r"(?s)<[^>]+>", " ", cleaned)
-    cleaned = html.unescape(cleaned)
-    return re.sub(r"\s+", " ", cleaned).strip()
+    visible_text, _, _ = parse_visible_html(raw_html)
+    return visible_text
 
 
 def extract_title_and_h1(raw_html: str) -> str:
-    parts = []
-    for tag in ("title", "h1"):
-        for match in re.findall(rf"(?is)<{tag}[^>]*>(.*?)</{tag}>", raw_html):
-            parts.append(strip_html_text(match))
-    return " ".join(parts).lower()
+    _, title_h1, _ = parse_visible_html(raw_html)
+    return title_h1
 
 
-def detect_soft_404(visible_text: str, title_h1: str = "") -> str | None:
-    lower_text = visible_text.lower()
+def has_active_apply_button(raw_html: str) -> bool:
+    _, _, has_apply = parse_visible_html(raw_html)
+    return has_apply
+
+
+def detect_soft_404(
+    visible_text: str,
+    title_h1: str = "",
+    has_apply_button: bool = False,
+) -> str | None:
+    lower_text = (visible_text or "").lower()
+    lower_title_h1 = (title_h1 or "").lower()
+
+    # "404" nur werten, wenn es im Titel/H1 steht oder die Seite sehr kurz ist
+    if re.search(r"\b404\b", lower_title_h1):
+        return "Soft-404: '404' im Titel/Heading"
+    if len(lower_text) < 600 and re.search(r"\b404\b", lower_text):
+        return "Soft-404: '404' auf Fehlerseite"
+
+    for pattern in TITLE_CLOSED_PATTERNS:
+        if pattern in lower_title_h1:
+            return f"Soft-404: '{pattern}' im Titel/Heading"
+
+    if has_apply_button:
+        return None
+
     for pattern in SOFT_404_PATTERNS:
         if pattern in lower_text:
             return f"Soft-404: '{pattern}'"
 
-    # "404" nur werten, wenn es im Titel/H1 steht oder die Seite sehr kurz ist
-    if re.search(r"\b404\b", title_h1):
-        return "Soft-404: '404' im Titel/Heading"
-    if len(lower_text) < 600 and re.search(r"\b404\b", lower_text):
-        return "Soft-404: '404' auf Fehlerseite"
     return None
+
+
+def detect_closed_html(raw_html: str) -> str | None:
+    """Prüft sichtbaren HTML-Text (ohne script/style) auf Closed-Signale ohne Apply-Button."""
+    visible_text, title_h1, has_apply = parse_visible_html(raw_html)
+    return detect_soft_404(visible_text, title_h1, has_apply_button=has_apply)
 
 
 def _norm_path(path: str) -> str:
@@ -271,8 +463,8 @@ class PlaywrightRenderer:
         self._browser = None
         self._unavailable = False
 
-    def render_page(self, url: str) -> tuple[str, str, str] | None:
-        """Rendert eine JS-Seite und gibt `(final_url, title_and_h1, body_text)` zurück."""
+    def render_page(self, url: str) -> tuple[str, str, str, bool] | None:
+        """Rendert eine JS-Seite und gibt `(final_url, title_and_h1, body_text, has_apply)` zurück."""
         if self._unavailable:
             return None
         try:
@@ -300,9 +492,10 @@ class PlaywrightRenderer:
             h1_text = page.evaluate(
                 "() => Array.from(document.querySelectorAll('h1')).map(e => e.innerText).join(' ')"
             ) or ""
+            has_apply = bool(page.evaluate(_PLAYWRIGHT_APPLY_JS))
             title_text = page.title() or ""
             context.close()
-            return final_url, f"{title_text} {h1_text}".lower(), f"{title_text}\n{body_text}"
+            return final_url, f"{title_text} {h1_text}".lower(), f"{title_text}\n{body_text}", has_apply
         except Exception:
             if page is not None:
                 try:
@@ -370,21 +563,28 @@ def check_url(
                 if is_dead_redirect(url, final_url):
                     return "dead", f"Redirect auf Start-/Karriereseite ({final_url})"
 
-                visible_text = strip_html_text(body_text)
-                title_h1 = extract_title_and_h1(body_text)
-                soft_reason = detect_soft_404(visible_text, title_h1)
-                if soft_reason:
-                    return "dead", soft_reason
+                visible_text, title_h1, has_apply = parse_visible_html(body_text)
+                soft_reason = detect_soft_404(
+                    visible_text, title_h1, has_apply_button=has_apply
+                )
 
                 if needs_playwright_fallback(final_url, visible_text):
                     rendered = renderer.render_page(final_url)
                     if rendered:
-                        rendered_url, rendered_title_h1, rendered_text = rendered
+                        rendered_url, rendered_title_h1, rendered_text, rendered_has_apply = rendered
                         if is_dead_redirect(url, rendered_url):
                             return "dead", f"JS-Redirect auf Start-/Karriereseite ({rendered_url})"
-                        soft_rendered = detect_soft_404(rendered_text, rendered_title_h1)
+                        soft_rendered = detect_soft_404(
+                            rendered_text,
+                            rendered_title_h1,
+                            has_apply_button=rendered_has_apply,
+                        )
                         if soft_rendered:
                             return "dead", f"{soft_rendered} (JS)"
+                        return "ok", f"HTTP {code}"
+
+                if soft_reason:
+                    return "dead", soft_reason
 
                 return "ok", f"HTTP {code}"
 
@@ -417,10 +617,10 @@ def run(db_path: Path) -> int:
     deactivated_items: list[tuple[int, str, str, str, str]] = []
     temp_items: list[tuple[int, str, str, str, int]] = []
 
-    with sqlite3.connect(str(db_path)) as conn:
+    with _open_db(db_path) as conn:
         conn.row_factory = sqlite3.Row
         jobs = conn.execute(
-            "SELECT id, title, company, apply_url, COALESCE(failed_checks, 0) AS failed_checks "
+            "SELECT id, title, company, apply_url, posted_at, COALESCE(failed_checks, 0) AS failed_checks "
             "FROM jobs WHERE status IN ('active', 'featured') ORDER BY id"
         ).fetchall()
 
@@ -437,6 +637,20 @@ def run(db_path: Path) -> int:
                 titel = job["title"]
                 firma = job["company"]
                 apply_url = job["apply_url"] or ""
+                posted_at = job["posted_at"]
+
+                if db.is_expired_posted_at(posted_at):
+                    reason = f"Max-Age > {db.MAX_JOB_AGE_DAYS} Tage (posted_at={posted_at})"
+                    with _open_db(db_path) as conn:
+                        conn.execute(
+                            "UPDATE jobs SET status = 'archived' WHERE id = ?",
+                            (job_id,),
+                        )
+                        conn.commit()
+                    stats["deaktiviert"] += 1
+                    deactivated_items.append((job_id, titel, firma, apply_url, reason))
+                    log.info("TOT  [id=%s] %s (%s) -> %s | %s", job_id, titel, firma, reason, apply_url)
+                    continue
 
                 if apply_url.lower().startswith("mailto:"):
                     stats["aktiv"] += 1
@@ -446,7 +660,7 @@ def run(db_path: Path) -> int:
                     zustand, grund = check_url(session, apply_url, renderer)
 
                     if zustand == "dead":
-                        with sqlite3.connect(str(db_path)) as conn:
+                        with _open_db(db_path) as conn:
                             conn.execute(
                                 "UPDATE jobs SET status = 'archived' WHERE id = ?",
                                 (job_id,),
@@ -459,7 +673,7 @@ def run(db_path: Path) -> int:
                     elif zustand == "temporary":
                         new_fails = int(job["failed_checks"]) + 1
                         if new_fails >= MAX_FAILED_CHECKS:
-                            with sqlite3.connect(str(db_path)) as conn:
+                            with _open_db(db_path) as conn:
                                 conn.execute(
                                     "UPDATE jobs SET status = 'archived', failed_checks = ? WHERE id = ?",
                                     (new_fails, job_id),
@@ -470,7 +684,7 @@ def run(db_path: Path) -> int:
                             deactivated_items.append((job_id, titel, firma, apply_url, reason_3x))
                             log.info("TOT  [id=%s] %s (%s) -> %s | %s", job_id, titel, firma, reason_3x, apply_url)
                         else:
-                            with sqlite3.connect(str(db_path)) as conn:
+                            with _open_db(db_path) as conn:
                                 conn.execute(
                                     "UPDATE jobs SET failed_checks = ? WHERE id = ?",
                                     (new_fails, job_id),
@@ -486,7 +700,7 @@ def run(db_path: Path) -> int:
 
                     else:
                         if int(job["failed_checks"]) != 0:
-                            with sqlite3.connect(str(db_path)) as conn:
+                            with _open_db(db_path) as conn:
                                 conn.execute(
                                     "UPDATE jobs SET failed_checks = 0 WHERE id = ?",
                                     (job_id,),
